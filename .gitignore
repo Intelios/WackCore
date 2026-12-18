@@ -1,0 +1,14 @@
+# Rust build output and backup files
+target/
+**/*.rs.bk
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+/.zcode/
+/todo.md
+
+# macOS and logs
+.DS_Store
+*.log
