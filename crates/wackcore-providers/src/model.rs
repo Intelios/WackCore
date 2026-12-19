@@ -40,6 +40,16 @@ impl Message {
         Self { role: Role::User, content: vec![Block::Text { text: text.into() }] }
     }
 
+    pub fn assistant(text: impl Into<String>) -> Self {
+        Self { role: Role::Assistant, content: vec![Block::Text { text: text.into() }] }
+    }
+
+    /// The answers to a reply's tool calls. Every call needs one ([`Block::result`],
+    /// [`Block::error`]), all in the message straight after the reply.
+    pub fn tool_results(results: impl IntoIterator<Item = Block>) -> Self {
+        Self { role: Role::User, content: results.into_iter().collect() }
+    }
+
     /// The message's plain text, blocks joined in order.
     pub fn text(&self) -> String {
         let mut text = String::new();
@@ -107,6 +117,18 @@ pub enum Block {
         format: WireFormat,
         value: Value,
     },
+}
+
+impl Block {
+    /// What a tool answered.
+    pub fn result(tool_use_id: impl Into<String>, content: impl Into<String>) -> Self {
+        Self::ToolResult { tool_use_id: tool_use_id.into(), content: content.into(), is_error: false, images: Vec::new() }
+    }
+
+    /// Why a tool couldn't answer, in words the model can act on.
+    pub fn error(tool_use_id: impl Into<String>, content: impl Into<String>) -> Self {
+        Self::ToolResult { tool_use_id: tool_use_id.into(), content: content.into(), is_error: true, images: Vec::new() }
+    }
 }
 
 /// A picture a tool returned, as the providers take it inline.
@@ -193,6 +215,13 @@ pub struct ToolDef {
     pub deferred: bool,
 }
 
+impl ToolDef {
+    /// `input_schema` is a JSON Schema object.
+    pub fn new(name: impl Into<String>, description: impl Into<String>, input_schema: Value) -> Self {
+        Self { name: name.into(), description: description.into(), input_schema, deferred: false }
+    }
+}
+
 /// Order matters for prompt caching: providers render tools, then system, then messages, and a
 /// change anywhere invalidates everything after it. Keep the stable parts first.
 #[derive(Clone, Debug, PartialEq)]
@@ -214,6 +243,62 @@ pub struct Request {
 }
 
 impl Request {
+    /// A request with the provider's defaults for everything. The fields are public too, for an
+    /// app that builds its own.
+    pub fn new(model: impl Into<String>) -> Self {
+        Self {
+            model: model.into(),
+            system: Vec::new(),
+            messages: Vec::new(),
+            tools: Vec::new(),
+            max_output_tokens: None,
+            output_limit: None,
+            effort: None,
+            session_id: None,
+        }
+    }
+
+    /// Adds a part to the system prompt. Put what never changes first.
+    pub fn system(mut self, text: impl Into<String>) -> Self {
+        self.system.push(SystemPart { text: text.into() });
+        self
+    }
+
+    pub fn message(mut self, message: Message) -> Self {
+        self.messages.push(message);
+        self
+    }
+
+    pub fn messages(mut self, messages: impl IntoIterator<Item = Message>) -> Self {
+        self.messages.extend(messages);
+        self
+    }
+
+    /// Adds a tool. Keep them in the same order from one request to the next.
+    pub fn tool(mut self, tool: ToolDef) -> Self {
+        self.tools.push(tool);
+        self
+    }
+
+    pub fn max_output_tokens(mut self, tokens: u32) -> Self {
+        self.max_output_tokens = Some(tokens);
+        self
+    }
+
+    /// How hard to reason. `None` sends nothing about reasoning, which is right for a model that
+    /// has none.
+    pub fn effort(mut self, effort: impl Into<Option<Effort>>) -> Self {
+        self.effort = effort.into();
+        self
+    }
+
+    /// An id for the conversation, the same for every request in it, so providers that route by
+    /// one find the cache the last turn left. Never a name, path or anything private.
+    pub fn session(mut self, id: impl Into<String>) -> Self {
+        self.session_id = Some(id.into());
+        self
+    }
+
     /// The output cap to send for `asked`: never above the model's own limit.
     pub fn output_cap(&self, asked: Option<u32>) -> Option<u32> {
         asked.map(|asked| self.output_limit.map_or(asked, |limit| asked.min(limit.max(1))))

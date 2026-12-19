@@ -2,12 +2,12 @@
 //! round-tripped as opaque blocks) and gated via [`Compat`] so third-party / local Responses
 //! servers do not receive unsupported fields.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    AppIdentity, Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
     anthropic::tool_input,
     compat::Compat,
     error::ErrorKind,
@@ -76,7 +76,7 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
 
 // ChatGPT plan usage is a distinct contract on the same public Responses endpoint.
 // Tool names in the registry and in saved sessions stay provider-neutral.
-pub fn plan_body(request: &Request, compat: &Compat) -> Value {
+pub fn plan_body(request: &Request, compat: &Compat, app: &AppIdentity) -> Value {
     let mut value = body(request, compat);
     let fields = value.as_object_mut().unwrap();
     fields.insert("store".into(), json!(false));
@@ -85,8 +85,8 @@ pub fn plan_body(request: &Request, compat: &Compat) -> Value {
         fields.insert(
             "tools".into(),
             json!([{
-                "type": "namespace", "name": "wackcode",
-                "description": "Local WackCode tools. Use tool_search to discover more tools when available.",
+                "type": "namespace", "name": app.tool_namespace(),
+                "description": app.tool_description(),
                 "tools": tools
             }]),
         );
@@ -104,7 +104,7 @@ pub fn plan_body(request: &Request, compat: &Compat) -> Value {
     }
     input.retain_mut(|item| match item["type"].as_str() {
         Some("function_call") => {
-            item["namespace"] = json!("wackcode");
+            item["namespace"] = json!(app.tool_namespace());
             true
         }
         None | Some("message" | "function_call_output" | "reasoning") => true,
@@ -195,31 +195,36 @@ fn push_message(message: &Message, compat: &Compat, ids: &mut crate::ids::CallId
 
 #[derive(Default)]
 pub struct Decoder {
-    plan: bool,
+    /// Set on a ChatGPT plan, whose calls come back under the app's own tool group.
+    plan: Option<Arc<AppIdentity>>,
     items: Vec<Value>,
     /// The stream names a call by its item id; everything else uses its call id.
     call_ids: HashMap<String, String>,
     finished: Option<Value>,
 }
 
-fn foreign_call(item: &Value) -> bool {
-    item["type"] == "function_call" && item["namespace"] != "wackcode"
+fn foreign_call(item: &Value, app: &AppIdentity) -> bool {
+    item["type"] == "function_call" && item["namespace"] != app.tool_namespace()
+}
+
+fn foreign_tool(app: &AppIdentity) -> LlmError {
+    LlmError::new(ErrorKind::Invalid, format!("ChatGPT requested a tool outside {}.", app.name()))
 }
 
 impl Decoder {
-    pub fn new(plan: bool) -> Self {
+    pub fn new(plan: Option<Arc<AppIdentity>>) -> Self {
         Self { plan, ..Self::default() }
     }
 
     pub fn event(&mut self, data: &Value, deltas: DeltaSink<'_>) -> Result<(), LlmError> {
-        if self.plan {
+        if let Some(app) = &self.plan {
             match data["type"].as_str() {
-                Some("response.failed") => return Err(crate::http::plan_error(0, &data["response"]["error"])),
-                Some("error") => return Err(crate::http::plan_error(0, if data["error"].is_object() { &data["error"] } else { data })),
+                Some("response.failed") => return Err(crate::http::plan_error(app, 0, &data["response"]["error"])),
+                Some("error") => return Err(crate::http::plan_error(app, 0, if data["error"].is_object() { &data["error"] } else { data })),
                 Some("response.completed") => {
                     let response = &data["response"];
                     if response["error"].is_object() {
-                        return Err(crate::http::plan_error(0, &response["error"]));
+                        return Err(crate::http::plan_error(app, 0, &response["error"]));
                     }
                     if !response.is_object() || response.get("status").is_some_and(|status| status != "completed") {
                         return Err(LlmError::new(ErrorKind::Invalid, "ChatGPT returned an incomplete response."));
@@ -227,15 +232,15 @@ impl Decoder {
                     // A terminal output array is authoritative, including when a proxy
                     // coalesced or omitted an individual output_item.done event.
                     if let Some(items) = response["output"].as_array() {
-                        if items.iter().any(foreign_call) {
-                            return Err(LlmError::new(ErrorKind::Invalid, "ChatGPT requested a tool outside WackCode."));
+                        if items.iter().any(|item| foreign_call(item, app)) {
+                            return Err(foreign_tool(app));
                         }
                         self.items.clone_from(items);
                     }
                 }
                 Some("response.incomplete") => return Err(LlmError::new(ErrorKind::Invalid, "ChatGPT returned an incomplete response.")),
-                Some("response.output_item.added" | "response.output_item.done") if foreign_call(&data["item"]) => {
-                    return Err(LlmError::new(ErrorKind::Invalid, "ChatGPT requested a tool outside WackCode."));
+                Some("response.output_item.added" | "response.output_item.done") if foreign_call(&data["item"], app) => {
+                    return Err(foreign_tool(app));
                 }
                 _ => {}
             }
@@ -267,7 +272,7 @@ impl Decoder {
                 }
             }
             "response.output_item.done" => self.items.push(data["item"].clone()),
-            "response.completed" if self.plan => {
+            "response.completed" if self.plan.is_some() => {
                 self.finished = Some(json!({"status": "completed", "usage": data["response"]["usage"]}));
             }
             "response.completed" | "response.incomplete" => self.finished = Some(data["response"].clone()),
@@ -374,7 +379,7 @@ mod tests {
 
     #[test]
     fn plan_uses_final_output_once_and_rejects_unregistered_namespaces() {
-        let mut decoder = Decoder::new(true);
+        let mut decoder = Decoder::new(Some(Arc::new(testing::app())));
         let call = json!({"type":"function_call", "namespace":"wackcode", "name":"read", "call_id":"id", "arguments":"{}"});
         decoder
             .event(&json!({"type":"response.output_item.done","item":call}), &|_| {})
@@ -386,7 +391,7 @@ mod tests {
         let reply = decoder.finish().unwrap();
         assert!(matches!(&reply.message.content[..], [Block::Text { .. }, Block::ToolUse { .. }]));
         end["response"]["output"][1]["namespace"] = json!("other");
-        assert!(Decoder::new(true).event(&end, &|_| {}).is_err());
+        assert!(Decoder::new(Some(Arc::new(testing::app()))).event(&end, &|_| {}).is_err());
     }
 
     #[test]
@@ -431,7 +436,7 @@ mod tests {
             effort: Some(Effort::High),
             session_id: Some("chat-9".into()),
         };
-        let plan = plan_body(&request, &openai());
+        let plan = plan_body(&request, &openai(), &testing::app());
         assert_eq!(plan["store"], false);
         assert_eq!(plan["stream"], true);
         assert!(plan.get("instructions").is_none());
@@ -448,14 +453,14 @@ mod tests {
         assert_eq!(plan["input"][3]["call_id"], plan["input"][4]["call_id"]);
         let mut first = request.clone();
         first.messages.truncate(1);
-        let initial = plan_body(&first, &openai());
+        let initial = plan_body(&first, &openai(), &testing::app());
         assert_eq!(initial["tools"], plan["tools"]);
         assert_eq!(initial["prompt_cache_key"], plan["prompt_cache_key"]);
         assert!(plan["input"].as_array().unwrap().starts_with(initial["input"].as_array().unwrap()));
 
         for model in ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-5.6", "gpt-5.5", "unknown"] {
             first.model = model.into();
-            let sent = plan_body(&first, &openai());
+            let sent = plan_body(&first, &openai(), &testing::app());
             assert!(!sent.to_string().contains("prompt_cache_breakpoint"));
             assert_eq!(sent["input"], initial["input"]);
         }
@@ -466,7 +471,7 @@ mod tests {
         assert_eq!(fallback["prompt_cache_key"], "chat-9");
         assert!(!restore_plan_instructions(&mut fallback));
         first.system.clear();
-        assert_eq!(plan_body(&first, &openai())["input"][0]["role"], "user");
+        assert_eq!(plan_body(&first, &openai(), &testing::app())["input"][0]["role"], "user");
         let key = body(&request, &openai());
         assert_eq!(key["instructions"], "guide\n\nproject");
         assert_eq!(key["max_output_tokens"], 64);
@@ -476,7 +481,7 @@ mod tests {
     #[test]
     fn plan_counts_cache_writes_separately_from_hits_and_uncached_tokens() {
         for (read, write) in [(0, 12_000), (12_000, 3_000)] {
-            let mut decoder = Decoder::new(true);
+            let mut decoder = Decoder::new(Some(Arc::new(testing::app())));
             let completed = json!({"type":"response.completed","response":{"status":"completed","usage":{
                 "input_tokens": read + write + 100, "output_tokens": 13,
                 "input_tokens_details": {"cached_tokens": read, "cache_write_tokens": write}
@@ -597,5 +602,26 @@ data: {"type":"response.completed","response":{"status":"completed","usage":{"in
         assert_eq!(content[0], Block::Thinking { text: "Plan.".into(), signature: None });
         assert!(matches!(&content[1], Block::Opaque { format: WireFormat::OpenaiResponses, .. }));
         assert_eq!(content[3], Block::ToolUse { id: "call_1".into(), name: "read".into(), input: json!({"path": "a.rs"}) });
+    }
+
+    #[test]
+    fn another_apps_plan_tools_go_out_and_come_back_under_its_own_name() {
+        let app = AppIdentity::new("Tale Spinner", "1.0");
+        let request = Request::new("gpt-6.2-sol")
+            .message(Message::user("Roll."))
+            .message(Message { role: Role::Assistant, content: vec![Block::ToolUse { id: "c1".into(), name: "roll".into(), input: json!({}) }] })
+            .message(Message::tool_results([Block::result("c1", "17")]))
+            .tool(crate::ToolDef::new("roll", "Rolls a die", json!({"type": "object"})));
+        let body = plan_body(&request, &openai(), &app);
+        assert_eq!(body["tools"][0]["name"], "tale_spinner");
+        assert_eq!(body["tools"][0]["description"], "Local Tale Spinner tools.");
+        assert_eq!(body["input"][1]["namespace"], "tale_spinner");
+        assert!(!body.to_string().to_lowercase().contains("wackcode"));
+
+        let call = |space: &str| json!({"type": "response.output_item.done", "item": {"type": "function_call", "namespace": space, "name": "roll", "call_id": "c2", "arguments": "{}"}});
+        let mut decoder = Decoder::new(Some(Arc::new(app)));
+        assert!(decoder.event(&call("tale_spinner"), &|_| {}).is_ok());
+        let error = decoder.event(&call("wackcode"), &|_| {}).unwrap_err();
+        assert_eq!(error.message, "ChatGPT requested a tool outside Tale Spinner.");
     }
 }

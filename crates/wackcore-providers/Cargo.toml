@@ -14,6 +14,7 @@ futures.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+wackcore-identity.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]

@@ -7,3 +7,24 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+
+[features]
+# Everything is on to start with. An app that wants one part turns the rest off:
+# wackcore = { …, default-features = false, features = ["catalog"] }
+default = ["providers", "catalog", "agent"]
+providers = ["dep:wackcore-providers"]
+catalog = ["dep:wackcore-catalog"]
+agent = ["providers", "dep:wackcore-agent"]
+
+[dependencies]
+wackcore-agent = { workspace = true, optional = true }
+wackcore-catalog = { workspace = true, optional = true }
+wackcore-identity.workspace = true
+wackcore-providers = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio.workspace = true
+
+[[example]]
+name = "first_chat"
+required-features = ["providers"]

@@ -32,6 +32,13 @@ jobs:
         run: cargo test --workspace --locked
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # An app can take any one part of wackcore, so each has to build alone.
+      - name: Check each part alone
+        shell: bash
+        run: |
+          for part in "" catalog providers agent; do
+            cargo check -p wackcore --no-default-features --features "$part" --locked
+          done
 
   licences:
     runs-on: ubuntu-latest

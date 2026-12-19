@@ -46,7 +46,7 @@ pub fn next_wait(failed_attempt: u32, retry_after: Option<Duration>) -> Duration
 /// dropped connections.
 ///
 /// A request that already delivered text or tool input is not retried here: callers that want
-/// mid-stream recovery (like `wack-agent`'s turn loop) coordinate attempt reset/continuation
+/// mid-stream recovery (like an agent's turn loop) coordinate attempt reset/continuation
 /// themselves using [`next_wait`].
 pub async fn stream_with_retry(
     provider: &dyn Provider,

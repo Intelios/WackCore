@@ -1,18 +1,25 @@
-//! The model catalogue: what is known about models, to fill a model row in Settings › Providers
-//! (its context window, max output, reasoning efforts and whether it reads pictures) instead of
-//! typing them.
+//! The model catalogue: what is known about models (context window, max output, reasoning efforts
+//! and whether they read pictures), so nobody has to type it in.
+//!
+//! ```
+//! use wackcore_catalog::bundled;
+//!
+//! let found = bundled().lookup("claude-opus-5-5", "https://api.anthropic.com").unwrap();
+//! assert_eq!(found.listing.context, Some(1_000_000));
+//! ```
 //!
 //! - **Where it comes from.** [models.dev](https://models.dev)'s feed, slimmed by [`import`] to
-//!   only those facts. A snapshot ships inside the app (`data/models.json`, read lazily by
-//!   [`bundled`]), so it works offline and never breaks; `wack-core` keeps a newer copy when the
-//!   user presses Refresh. `cargo catalog` regenerates the snapshot with the same importer.
-//! - **Lenient on purpose.** Version 2 checked the whole feed at once and refused it for one odd
-//!   value anywhere (and, from 2026-11-04, for an API format it had never heard of), so every
-//!   refresh failed. Here a bad value is unknown, a bad entry is skipped and counted, and only a
-//!   feed with nothing usable in it is refused. Nothing is read that is not used.
-//! - **Facts, never destinations.** A provider's `api` address and the code-owned [`hosts`]
-//!   hints only rank suggestions for the address the user typed. Nothing here is ever contacted
-//!   except the feed itself, by [`download`], when the user asks.
+//!   only those facts. A snapshot ships inside the crate (`data/models.json`, read lazily by
+//!   [`bundled`]), so it works offline and never breaks. An app can [`download`] the feed, import
+//!   it and keep the newer copy wherever it keeps things ([`Catalog::to_json`],
+//!   [`Catalog::parse`]). `cargo catalog` regenerates the snapshot with the same importer.
+//! - **Lenient on purpose.** A bad value is unknown, a bad entry is skipped and counted, and only
+//!   a feed with nothing usable in it is refused: one odd value must never stop every refresh.
+//!   Nothing is read that is not used.
+//! - **Facts, never destinations.** A provider's `api` address and the code-owned `hosts` hints
+//!   only rank suggestions for the address the user typed. Nothing here is ever contacted except
+//!   the feed itself, by [`download`], when the app asks.
+//! - **Not here yet.** Prices, and models that can't call tools: the importer leaves both out.
 
 use std::sync::{Arc, OnceLock};
 
@@ -26,13 +33,14 @@ mod search;
 pub use download::{Limits, download};
 pub use import::{Imported, import};
 pub use search::{Match, SUGGESTIONS, Suggestion};
+pub use wackcore_identity::AppIdentity;
 
 /// The feed, and the only address this crate ever contacts.
 pub const SOURCE: &str = "https://models.dev/catalog.json";
 /// The version of the slim format below. A copy with another version is not read.
 pub const VERSION: u32 = 1;
 
-/// The snapshot built into the app.
+/// The snapshot built into the crate.
 const BUNDLED: &str = include_str!("../data/models.json");
 
 /// A reasoning effort a model accepts, low to high. `Off` is "can run without reasoning".
@@ -48,7 +56,7 @@ pub enum Level {
     Max,
 }
 
-/// What the catalogue knows, in the slim form the app keeps.
+/// What the catalogue knows, in the slim form an app keeps.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Catalog {
     pub version: u32,
@@ -169,6 +177,12 @@ impl Catalog {
 pub fn bundled() -> Arc<Catalog> {
     static BUNDLE: OnceLock<Arc<Catalog>> = OnceLock::new();
     BUNDLE.get_or_init(|| Arc::new(Catalog::parse(BUNDLED).unwrap_or_default())).clone()
+}
+
+/// The app this crate's own tests speak as.
+#[cfg(test)]
+pub(crate) fn test_app() -> AppIdentity {
+    AppIdentity::new("WackCode", "3.3.0")
 }
 
 #[cfg(test)]

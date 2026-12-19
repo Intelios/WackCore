@@ -1,7 +1,13 @@
 [workspace]
 resolver = "3"
 # Listed by hand: `crates/wackcore-usage` is a placeholder until pricing work starts.
-members = ["crates/wackcore", "crates/wackcore-agent", "crates/wackcore-catalog", "crates/wackcore-providers"]
+members = [
+    "crates/wackcore",
+    "crates/wackcore-agent",
+    "crates/wackcore-catalog",
+    "crates/wackcore-identity",
+    "crates/wackcore-providers",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,6 +22,7 @@ publish = false
 wackcore = { path = "crates/wackcore" }
 wackcore-agent = { path = "crates/wackcore-agent" }
 wackcore-catalog = { path = "crates/wackcore-catalog" }
+wackcore-identity = { path = "crates/wackcore-identity" }
 wackcore-providers = { path = "crates/wackcore-providers" }
 
 async-trait = "0.1"

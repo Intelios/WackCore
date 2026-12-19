@@ -15,7 +15,7 @@ use reqwest::Url;
 
 use crate::WireFormat;
 
-/// Whether `base_url` points at this Mac (`localhost`, `*.localhost`, `127.0.0.0/8`, or `[::1]`).
+/// Whether `base_url` points at this computer (`localhost`, `*.localhost`, `127.0.0.0/8`, or `[::1]`).
 /// Local servers such as Ollama, LM Studio and vLLM often accept requests without an API key.
 pub fn is_local_url(base_url: &str) -> bool {
     let Ok(url) = Url::parse(base_url.trim()) else {

@@ -2,7 +2,7 @@
 //! types, and [`Catalog::lookup`] for the ids a provider lists (Fetch models).
 //!
 //! When the address matches a provider, its listings come first, with the ids that address
-//! accepts and its own limits. Otherwise (a server on this Mac, an unknown gateway) the makers'
+//! accepts and its own limits. Otherwise (a server on this computer, an unknown gateway) the makers'
 //! records answer, under their bare ids, with the maker's efforts marked as borrowed.
 
 use crate::{Catalog, Listing};

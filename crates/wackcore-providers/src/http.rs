@@ -1,8 +1,8 @@
-//! The one HTTP client behind all five wire formats, and the provider's own model list
-//! (Settings › Providers' Fetch models).
+//! The one HTTP client behind all five wire formats, and the provider's own model list.
 
 use std::{
     collections::HashSet,
+    sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -11,7 +11,7 @@ use futures::StreamExt;
 use serde_json::Value;
 
 use crate::{
-    DeltaSink, LlmError, Provider, Request, Response, WireFormat, anthropic, chat, compat::Compat, error::ErrorKind,
+    AppIdentity, DeltaSink, LlmError, Provider, Request, Response, WireFormat, anthropic, chat, compat::Compat, error::ErrorKind,
     google, mistral, responses, sse::SseParser,
 };
 
@@ -30,12 +30,16 @@ pub struct HttpProvider {
     format: WireFormat,
     base_url: String,
     api_key: String,
-    plan: Option<std::sync::Arc<dyn ChatGptSession>>,
+    plan: Option<Arc<dyn ChatGptSession>>,
+    app: Arc<AppIdentity>,
 }
 
 impl HttpProvider {
-    pub fn new(format: WireFormat, base_url: &str, api_key: &str) -> Result<Self, String> {
+    /// A provider at `base_url` that speaks `format`. `api_key` may be empty for a server that
+    /// wants none.
+    pub fn new(app: &AppIdentity, format: WireFormat, base_url: &str, api_key: &str) -> Result<Self, String> {
         Ok(Self {
+            app: Arc::new(app.clone()),
             format,
             base_url: base_url.trim().trim_end_matches('/').to_string(),
             api_key: api_key.trim().to_string(),
@@ -43,9 +47,16 @@ impl HttpProvider {
         })
     }
 
-    /// The destination and protocol are fixed even if the connection file was edited.
-    pub fn chatgpt(session: std::sync::Arc<dyn ChatGptSession>) -> Self {
-        Self { format: WireFormat::OpenaiResponses, base_url: CHATGPT_API.into(), api_key: String::new(), plan: Some(session) }
+    /// A person's ChatGPT plan, through the app's own sign-in. The destination and protocol are
+    /// fixed, whatever the app has saved for the connection.
+    pub fn chatgpt(app: &AppIdentity, session: Arc<dyn ChatGptSession>) -> Self {
+        Self {
+            app: Arc::new(app.clone()),
+            format: WireFormat::OpenaiResponses,
+            base_url: CHATGPT_API.into(),
+            api_key: String::new(),
+            plan: Some(session),
+        }
     }
 
     /// The network client for a request starting now. A provider is built for every run, so the
@@ -172,13 +183,13 @@ impl HttpProvider {
         }
     }
 
-    /// The ids of the models the provider offers, in its own order, for Settings › Providers'
-    /// Fetch models. Sent only when the user asks, to the address they set and its own origin;
-    /// without a key (a server on this Mac) no credential header is sent at all. The error is
-    /// the user's sentence, with any echoed key removed.
+    /// The ids of the models the provider offers, in its own order. It asks only the address the
+    /// provider was made with and its own origin; without a key (a server on this computer) no
+    /// credential header is sent at all. The error is a sentence for the user, with any echoed
+    /// key removed.
     pub async fn list_models(&self) -> Result<Vec<String>, String> {
         if self.plan.is_some() {
-            return Err("Refresh ChatGPT models in Settings › Providers.".into());
+            return Err(self.app.at_connections("Refresh ChatGPT models"));
         }
         let host = reqwest::Url::parse(&self.base_url)
             .ok()
@@ -213,7 +224,7 @@ impl HttpProvider {
             }
             let mut call = self.client().map_err(|error| error.message)?.get(url.clone()).timeout(Duration::from_secs(30)).header("accept", "application/json");
             if self.host_is("opencode.ai") {
-                call = call.header("user-agent", "WackCode");
+                call = call.header("user-agent", self.app.product());
             }
             if self.format == WireFormat::AnthropicMessages {
                 let version = if self.host_is("api.anthropic.com") {
@@ -233,7 +244,7 @@ impl HttpProvider {
             let reply = call.send().await.map_err(|error| self.redact(&unreachable(&host, error)))?;
             let status = reply.status();
             if status.is_redirection() {
-                return Err(self.redact(&moved(&reply).message));
+                return Err(self.redact(&moved(&self.app, &reply).message));
             }
             let body = read_capped(reply, LIST_CAP, &host).await.map_err(|error| self.redact(&error))?;
             if !status.is_success() {
@@ -247,7 +258,7 @@ impl HttpProvider {
                 }));
             }
             let json: Value = serde_json::from_slice(&body)
-                .map_err(|_| format!("{host} answered, but not with a model list WackCode can read."))?;
+                .map_err(|_| format!("{host} answered, but not with a model list {} can read.", self.app.name()))?;
             let before = ids.len();
             for id in model_ids(&json) {
                 if seen.insert(id.clone()) {
@@ -344,7 +355,7 @@ impl Provider for HttpProvider {
         let plan = self.plan.is_some();
         let compat = Compat::resolve(self.format, if plan { CHATGPT_API } else { &self.base_url }, &request.model);
         let body = match self.format {
-            WireFormat::OpenaiResponses if plan => responses::plan_body(request, &compat),
+            WireFormat::OpenaiResponses if plan => responses::plan_body(request, &compat, &self.app),
             WireFormat::AnthropicMessages => anthropic::body(request, &compat),
             WireFormat::OpenaiChat => chat::body(request, &compat),
             WireFormat::OpenaiResponses => responses::body(request, &compat),
@@ -364,7 +375,7 @@ impl Provider for HttpProvider {
             };
         }
         if compat.opencode_headers {
-            call = call.header("user-agent", "WackCode");
+            call = call.header("user-agent", self.app.product());
             if let Some(session_id) = request.session_id.as_deref().filter(|id| !id.is_empty()) {
                 call = call.header("x-opencode-session", session_id);
             }
@@ -377,14 +388,14 @@ impl Provider for HttpProvider {
             {
                 call = call.header("session-id", id);
             }
-            send_plan(session.as_ref(), call, body).await?
+            send_plan(&self.app, session.as_ref(), call, body).await?
         } else {
             call.json(&body).send().await.map_err(|error| self.fail(network(error)))?
         };
 
         let status = reply.status();
         if status.is_redirection() {
-            return Err(self.fail(moved(&reply)));
+            return Err(self.fail(moved(&self.app, &reply)));
         }
         if !status.is_success() {
             let retry_after = parse_retry_after(reply.headers(), SystemTime::now());
@@ -401,7 +412,7 @@ impl Provider for HttpProvider {
         let mut decoder = match self.format {
             WireFormat::AnthropicMessages => Decoder::Anthropic(anthropic::Decoder::default()),
             WireFormat::OpenaiChat => Decoder::Chat(chat::Decoder::default()),
-            WireFormat::OpenaiResponses => Decoder::Responses(responses::Decoder::new(plan)),
+            WireFormat::OpenaiResponses => Decoder::Responses(responses::Decoder::new(plan.then(|| self.app.clone()))),
             WireFormat::GoogleGenerativeAi => Decoder::Google(google::Decoder::default()),
             WireFormat::MistralConversations => Decoder::Mistral(mistral::Decoder::default()),
         };
@@ -447,7 +458,12 @@ impl Provider for HttpProvider {
 
 /// Only a validation failure identifying the leading developer message or missing
 /// instructions can switch formats. Never replay a started stream or a usage failure.
-async fn send_plan(session: &dyn ChatGptSession, call: reqwest::RequestBuilder, mut body: Value) -> Result<reqwest::Response, LlmError> {
+async fn send_plan(
+    app: &AppIdentity,
+    session: &dyn ChatGptSession,
+    call: reqwest::RequestBuilder,
+    mut body: Value,
+) -> Result<reqwest::Response, LlmError> {
     let mut token = session.access(None).await?;
     let mut renewed = false;
     loop {
@@ -475,15 +491,17 @@ async fn send_plan(session: &dyn ChatGptSession, call: reqwest::RequestBuilder, 
         {
             continue;
         }
-        let mut problem = plan_error(status.as_u16(), error);
+        let mut problem = plan_error(app, status.as_u16(), error);
         problem.retry_after = retry_after;
         return Err(problem);
     }
 }
 
 /// Apply plan semantics before generic 429 retry or API-key advice. Do not echo server text.
-pub fn plan_error(status: u16, error: &Value) -> LlmError {
+pub fn plan_error(app: &AppIdentity, status: u16, error: &Value) -> LlmError {
     use ErrorKind::*;
+    let manage = app.at_connections("Check the ChatGPT account and plan permission");
+    let sign_in = app.at_connections("Sign in to ChatGPT again");
     let code = error["code"].as_str().or_else(|| error["type"].as_str()).unwrap_or_default();
     let (kind, message) = match code {
         "subscription_sharing_usage_limit_exceeded" => (Invalid, CHATGPT_LIMIT),
@@ -496,12 +514,12 @@ pub fn plan_error(status: u16, error: &Value) -> LlmError {
             (Unavailable, "ChatGPT is temporarily unavailable. Try again later.")
         }
         "subscription_sharing_invalid_user" | "chatpass_v2_scope_not_authorized" | "chatpass_v2_invalid_authorization_context" => {
-            (Auth, "Check the ChatGPT account and plan permission in Settings › Providers.")
+            (Auth, manage.as_str())
         }
         "context_length_exceeded" => (ContextOverflow, "This conversation exceeds the model’s context window."),
         "rate_limit_exceeded" => (RateLimited, "ChatGPT is rate limiting requests."),
         _ => match status {
-            401 => (Auth, "Sign in to ChatGPT again in Settings › Providers."),
+            401 => (Auth, sign_in.as_str()),
             403 => (Auth, "ChatGPT denied access. Check your account, workspace and plan permissions."),
             429 => (RateLimited, "ChatGPT is rate limiting requests."),
             408 | 500..=599 => (Unavailable, "ChatGPT is temporarily unavailable. Try again later."),
@@ -642,7 +660,7 @@ pub(crate) fn same_origin_redirects() -> reqwest::redirect::Policy {
 }
 
 /// A redirect that was not followed: to another host, or one too many.
-fn moved(reply: &reqwest::Response) -> LlmError {
+fn moved(app: &AppIdentity, reply: &reqwest::Response) -> LlmError {
     let to = reply
         .headers()
         .get("location")
@@ -651,7 +669,8 @@ fn moved(reply: &reqwest::Response) -> LlmError {
         .and_then(|url| url.host_str().map(str::to_string));
     let message = match to {
         Some(host) => format!(
-            "The provider redirected the request to {host}. WackCode sends a key only to the address you set, so change the connection's base URL to the final address."
+            "The provider redirected the request to {host}. {} sends a key only to the address you set, so change the connection's base URL to the final address.",
+            app.name()
         ),
         None => "The provider kept redirecting the request. Change the connection's base URL to the final address.".to_string(),
     };
@@ -798,7 +817,7 @@ mod tests {
             }})
         ));
         let (address, seen) = serve(vec![completed(0), completed(1408), completed(0), completed(0), completed(0)]).await;
-        let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+        let mut provider = HttpProvider::chatgpt(&testing::app(), Arc::new(Session));
         provider.base_url = address.clone();
         let mut chat = Request { model: "gpt-6.3-astra".into(), session_id: Some("chat-a".into()), ..request() };
         let first = provider.stream(&chat, &|_| {}).await.unwrap();
@@ -808,7 +827,7 @@ mod tests {
         assert_eq!(next.usage.unwrap(), crate::Usage { input: 49, output: 5, cache_read: 1408, cache_write: 0 });
         chat.session_id = Some("chat-b".into());
         provider.stream(&chat, &|_| {}).await.unwrap();
-        HttpProvider::new(WireFormat::OpenaiResponses, &address, "test").unwrap().stream(&chat, &|_| {}).await.unwrap();
+        HttpProvider::new(&testing::app(), WireFormat::OpenaiResponses, &address, "test").unwrap().stream(&chat, &|_| {}).await.unwrap();
         chat.session_id = None;
         provider.stream(&chat, &|_| {}).await.unwrap();
 
@@ -827,7 +846,7 @@ mod tests {
             "data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"call_id\":\"c1\",\"namespace\":\"wackcode\",\"name\":\"read\",\"arguments\":\"{}\"}}\n\n",
             "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":14,\"output_tokens\":3}}}\n\n"
         ))]).await;
-        let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+        let mut provider = HttpProvider::chatgpt(&testing::app(), Arc::new(Session));
         assert_eq!(provider.base_url(), CHATGPT_API);
         provider.base_url = address;
         let chat = Request { session_id: Some("chat-1".into()), ..request() };
@@ -849,7 +868,7 @@ mod tests {
             "\"output\":[{\"type\":\"message\",\"content\":[{\"text\":\"Hello!\"}]}]}}\n\n"
         ));
         let (address, seen) = serve(vec![rejection.clone(), completed, rejection.clone(), rejection]).await;
-        let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+        let mut provider = HttpProvider::chatgpt(&testing::app(), Arc::new(Session));
         provider.base_url = address;
         let greeting = Request {
             model: "gpt-6.2-sol".into(),
@@ -888,7 +907,7 @@ mod tests {
             sse("data: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\"}}\n\n"),
         ] {
             let (address, seen) = serve(vec![reply]).await;
-            let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+            let mut provider = HttpProvider::chatgpt(&testing::app(), Arc::new(Session));
             provider.base_url = address;
             let mut request = request();
             request.system.push(crate::SystemPart { text: "guide".into() });
@@ -903,7 +922,7 @@ mod tests {
     async fn retries_a_rate_limit_then_streams_the_reply() {
         let limited = "HTTP/1.1 429 Too Many Requests\r\nretry-after: 0\r\ncontent-length: 43\r\nconnection: close\r\n\r\n{\"error\":{\"message\":\"Slow down, sk-secret\"}}".to_string();
         let (address, seen) = serve(vec![limited, sse(CHAT_REPLY)]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
         let collected = testing::Collected::default();
         let notices = AtomicUsize::new(0);
         let reasons = std::sync::Mutex::new(Vec::new());
@@ -932,10 +951,10 @@ mod tests {
             sse(MISTRAL_REPLY),
         ])
         .await;
-        HttpProvider::new(WireFormat::OpenaiChat, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
-        HttpProvider::new(WireFormat::AnthropicMessages, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
-        HttpProvider::new(WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "").unwrap().stream(&request(), &|_| {}).await.unwrap();
-        HttpProvider::new(WireFormat::MistralConversations, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+        HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+        HttpProvider::new(&testing::app(), WireFormat::AnthropicMessages, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+        HttpProvider::new(&testing::app(), WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+        HttpProvider::new(&testing::app(), WireFormat::MistralConversations, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
 
         let seen = seen.lock().unwrap();
         let chat_sent = seen[0].to_ascii_lowercase();
@@ -958,7 +977,7 @@ mod tests {
     async fn anthropic_requests_carry_the_key_and_compat_version_on_proxies() {
         let reply = sse("data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n");
         let (address, seen) = serve(vec![reply]).await;
-        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "key").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::AnthropicMessages, &address, "key").unwrap();
         assert!(!provider.native_tool_search());
         provider.stream(&request(), &|_| {}).await.unwrap();
         let sent = seen.lock().unwrap()[0].to_ascii_lowercase();
@@ -971,12 +990,12 @@ mod tests {
     async fn google_and_mistral_stream_end_to_end() {
         let (address, seen) = serve(vec![sse(GOOGLE_REPLY), sse(MISTRAL_REPLY)]).await;
 
-        let google = HttpProvider::new(WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "g-key").unwrap();
+        let google = HttpProvider::new(&testing::app(), WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "g-key").unwrap();
         let res = google.stream(&Request { model: "gemini-3-pro".into(), ..request() }, &|_| {}).await.unwrap();
         assert_eq!(res.message.text(), "Hi from Gemini");
         assert_eq!(res.usage, Some(crate::Usage { input: 10, output: 5, cache_read: 0, cache_write: 0 }));
 
-        let mistral = HttpProvider::new(WireFormat::MistralConversations, &address, "m-key").unwrap();
+        let mistral = HttpProvider::new(&testing::app(), WireFormat::MistralConversations, &address, "m-key").unwrap();
         let res = mistral.stream(&Request { model: "mistral-large-4".into(), ..request() }, &|_| {}).await.unwrap();
         assert_eq!(res.message.text(), "Bonjour");
 
@@ -995,7 +1014,7 @@ mod tests {
     async fn an_overflow_is_not_retried() {
         let overflow = "HTTP/1.1 400 Bad Request\r\ncontent-length: 48\r\nconnection: close\r\n\r\n{\"error\":{\"message\":\"prompt is too long: 1 > 0\"}}".to_string();
         let (address, seen) = serve(vec![overflow]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiResponses, &address, "key").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiResponses, &address, "key").unwrap();
         let error = stream_with_retry(&provider, &request(), &|_| {}, &|_| {}).await.unwrap_err();
         assert_eq!(error.kind, ErrorKind::ContextOverflow);
         assert_eq!(seen.lock().unwrap().len(), 1);
@@ -1009,7 +1028,7 @@ mod tests {
             body.len()
         );
         let (address, seen) = serve(vec![reply]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "key").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "key").unwrap();
         let error = stream_with_retry(&provider, &request(), &|_| {}, &|_| {}).await.unwrap_err();
         assert_eq!(error.kind, ErrorKind::Invalid);
         assert_eq!(seen.lock().unwrap().len(), 1);
@@ -1022,7 +1041,7 @@ mod tests {
             "HTTP/1.1 307 Temporary Redirect\r\nlocation: {elsewhere}/v1/messages\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
         );
         let (address, _) = serve(vec![redirect]).await;
-        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "sk-secret").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::AnthropicMessages, &address, "sk-secret").unwrap();
         let error = provider.stream(&request(), &|_| {}).await.unwrap_err();
         assert!(error.message.contains("redirected the request to 127.0.0.1"), "{}", error.message);
         assert!(reached.lock().unwrap().is_empty(), "the key must not follow a redirect to another origin");
@@ -1032,7 +1051,7 @@ mod tests {
     async fn a_redirect_within_the_origin_is_followed() {
         let redirect = "HTTP/1.1 307 Temporary Redirect\r\nlocation: /v2/chat/completions\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_string();
         let (address, seen) = serve(vec![redirect, sse(CHAT_REPLY)]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
         provider.stream(&request(), &|_| {}).await.unwrap();
         let seen = seen.lock().unwrap();
         assert!(seen[1].starts_with("POST /v2/chat/completions "));
@@ -1048,7 +1067,7 @@ mod tests {
 
     #[test]
     fn the_model_list_sits_beside_the_requests() {
-        let at = |format, base| HttpProvider::new(format, base, "k").unwrap().models_url();
+        let at = |format, base| HttpProvider::new(&testing::app(), format, base, "k").unwrap().models_url();
         assert_eq!(at(WireFormat::OpenaiChat, "https://openrouter.ai/api/v1/"), "https://openrouter.ai/api/v1/models");
         assert_eq!(at(WireFormat::OpenaiResponses, "https://api.openai.com/v1"), "https://api.openai.com/v1/models");
         assert_eq!(at(WireFormat::AnthropicMessages, "https://api.anthropic.com"), "https://api.anthropic.com/v1/models");
@@ -1069,7 +1088,7 @@ mod tests {
     #[tokio::test]
     async fn lists_models_with_the_bearer_key_in_the_servers_order() {
         let (address, seen) = serve(vec![json_reply("200 OK", r#"{"data":[{"id":"zeta"},{"id":"alpha"},{"id":"zeta"}]}"#)]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &format!("{address}/v1"), "sk-secret").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &format!("{address}/v1"), "sk-secret").unwrap();
         assert_eq!(provider.list_models().await.unwrap(), ["zeta", "alpha"]);
         let sent = seen.lock().unwrap()[0].to_ascii_lowercase();
         assert!(sent.starts_with("get /v1/models "));
@@ -1083,7 +1102,7 @@ mod tests {
             json_reply("200 OK", r#"{"models":[{"name":"models/gemini-4-argon"}]}"#),
         ])
         .await;
-        let provider = HttpProvider::new(WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "g-secret").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "g-secret").unwrap();
         assert_eq!(provider.list_models().await.unwrap(), ["gemini-3-pro", "gemini-4-argon"]);
         let seen = seen.lock().unwrap();
         assert!(seen[0].starts_with("GET /v1beta/models "));
@@ -1100,7 +1119,7 @@ mod tests {
             json_reply("200 OK", r#"{"data":[{"id":"claude-b"}],"has_more":false,"last_id":"claude-b"}"#),
         ])
         .await;
-        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "key").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::AnthropicMessages, &address, "key").unwrap();
         assert_eq!(provider.list_models().await.unwrap(), ["claude-a", "claude-b"]);
         let seen = seen.lock().unwrap();
         assert!(seen[0].starts_with("GET /v1/models?limit=1000 "));
@@ -1113,7 +1132,7 @@ mod tests {
     #[tokio::test]
     async fn a_refused_key_is_said_plainly_and_never_echoed() {
         let (address, _) = serve(vec![json_reply("401 Unauthorized", r#"{"error":{"message":"Bad key sk-secret"}}"#)]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
         let error = provider.list_models().await.unwrap_err();
         assert!(error.starts_with("127.0.0.1 did not accept the API key (401)"), "{error}");
         assert!(!error.contains("sk-secret"));
@@ -1122,7 +1141,7 @@ mod tests {
     #[tokio::test]
     async fn a_server_without_a_list_or_without_models_says_so() {
         let (address, _) = serve(vec![json_reply("404 Not Found", "{}"), json_reply("200 OK", r#"{"data":[]}"#)]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "").unwrap();
         assert_eq!(provider.list_models().await.unwrap_err(), "127.0.0.1 has no model list at /models. Add the models by hand.");
         assert_eq!(provider.list_models().await.unwrap_err(), "127.0.0.1 listed no models. Add them by hand.");
     }
@@ -1130,7 +1149,7 @@ mod tests {
     #[tokio::test]
     async fn without_a_key_no_credential_is_sent() {
         let (address, seen) = serve(vec![json_reply("200 OK", r#"{"data":[{"id":"local"}]}"#)]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "").unwrap();
         assert_eq!(provider.list_models().await.unwrap(), ["local"]);
         assert!(!seen.lock().unwrap()[0].to_ascii_lowercase().contains("authorization:"));
     }
@@ -1140,7 +1159,7 @@ mod tests {
         let (elsewhere, reached) = serve(vec![json_reply("200 OK", r#"{"data":[{"id":"x"}]}"#)]).await;
         let redirect = format!("HTTP/1.1 302 Found\r\nlocation: {elsewhere}/models\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
         let (address, _) = serve(vec![redirect]).await;
-        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "sk-secret").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::AnthropicMessages, &address, "sk-secret").unwrap();
         let error = provider.list_models().await.unwrap_err();
         assert!(error.contains("redirected the request to 127.0.0.1"), "{error}");
         assert!(reached.lock().unwrap().is_empty());
@@ -1181,10 +1200,10 @@ mod tests {
 
     #[test]
     fn native_tool_search_is_only_for_anthropics_own_host() {
-        let own = HttpProvider::new(WireFormat::AnthropicMessages, "https://api.anthropic.com/", "k").unwrap();
+        let own = HttpProvider::new(&testing::app(), WireFormat::AnthropicMessages, "https://api.anthropic.com/", "k").unwrap();
         assert!(own.native_tool_search());
         assert_eq!(own.url("claude-opus-5-5").unwrap(), "https://api.anthropic.com/v1/messages");
-        let proxy = HttpProvider::new(WireFormat::AnthropicMessages, "https://proxy.example/v1", "k").unwrap();
+        let proxy = HttpProvider::new(&testing::app(), WireFormat::AnthropicMessages, "https://proxy.example/v1", "k").unwrap();
         assert!(!proxy.native_tool_search());
         assert_eq!(proxy.url("claude-opus-5-5").unwrap(), "https://proxy.example/v1/messages");
     }
@@ -1193,7 +1212,7 @@ mod tests {
     async fn retries_in_stream_numeric_gateway_timeout_and_wakes_immediately() {
         let timeout_sse = sse("data: {\"error\":{\"code\":504,\"message\":\"Gateway timeout\"}}\n\n");
         let (address, seen) = serve(vec![timeout_sse, sse(CHAT_REPLY)]).await;
-        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "key").unwrap();
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "key").unwrap();
         let collected = testing::Collected::default();
         let wake = std::sync::Arc::new(tokio::sync::Notify::new());
         let wake_on_notice = wake.clone();

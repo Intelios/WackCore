@@ -148,3 +148,11 @@ impl Collected {
             .collect()
     }
 }
+
+/// The app this crate's own tests speak as, whose wording the recordings were made with.
+#[cfg(test)]
+pub(crate) fn app() -> crate::AppIdentity {
+    crate::AppIdentity::new("WackCode", "3.3.0")
+        .connections_in("Settings › Providers")
+        .tools_as("wackcode", "Local WackCode tools. Use tool_search to discover more tools when available.")
+}

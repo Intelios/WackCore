@@ -1496,6 +1496,13 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 [[package]]
 name = "wackcore"
 version = "0.1.0"
+dependencies = [
+ "tokio",
+ "wackcore-agent",
+ "wackcore-catalog",
+ "wackcore-identity",
+ "wackcore-providers",
+]
 
 [[package]]
 name = "wackcore-agent"
@@ -1510,7 +1517,12 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+ "wackcore-identity",
 ]
+
+[[package]]
+name = "wackcore-identity"
+version = "0.1.0"
 
 [[package]]
 name = "wackcore-providers"
@@ -1525,6 +1537,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-rustls",
+ "wackcore-identity",
 ]
 
 [[package]]

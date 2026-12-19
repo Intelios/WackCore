@@ -232,6 +232,8 @@ fn is_transient_wording(detail: &str) -> bool {
     .any(|needle| detail.contains(needle))
 }
 
+impl std::error::Error for LlmError {}
+
 impl std::fmt::Display for LlmError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message)

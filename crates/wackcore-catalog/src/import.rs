@@ -1,7 +1,7 @@
 //! models.dev's feed into the slim [`Catalog`].
 //!
 //! The feed is `{ providers: { <id>: { name, api, models: { <id>: Model } } }, models: { "<lab>/<id>":
-//! Model } }`, and a Model carries far more than WackCode needs. Only these are read: `name`,
+//! Model } }`, and a Model carries far more than is needed here. Only these are read: `name`,
 //! `type`, `tool_call`, `status`, `canonical_model_id`, `limit.context`, `limit.output`,
 //! `reasoning`, `reasoning_options`, `modalities.input` and `modalities.output`. Anything else
 //! (API formats, packages, prices, request settings) is never looked at, so a change there can't
@@ -15,7 +15,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde_json::{Map, Value};
 
-use crate::{Catalog, Level, Listing, Provider, SOURCE, VERSION};
+use crate::{AppIdentity, Catalog, Level, Listing, Provider, SOURCE, VERSION};
 
 /// The longest id or name kept; anything longer is not a model id.
 const MAX_TEXT: usize = 256;
@@ -30,8 +30,8 @@ pub struct Imported {
 }
 
 /// Reads models.dev's feed. It fails only when the body is not the feed at all, or holds no model
-/// WackCode can use; each error is a sentence naming models.dev.
-pub fn import(body: &[u8], captured: u64) -> Result<Imported, String> {
+/// an app can use; each error is a sentence naming models.dev.
+pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Imported, String> {
     let feed: Value =
         serde_json::from_slice(body).map_err(|_| "models.dev sent something that isn't its model list.".to_string())?;
     let Some(providers) = feed.get("providers").and_then(Value::as_object) else {
@@ -95,7 +95,7 @@ pub fn import(body: &[u8], captured: u64) -> Result<Imported, String> {
     // A maker's record that no provider lists and nothing usable came of is still a model; only a
     // feed with nothing at all is refused.
     if catalog.listings().next().is_none() {
-        return Err("models.dev's list had no models WackCode could read.".to_string());
+        return Err(format!("models.dev's list had no models {} could read.", app.name()));
     }
     Ok(Imported { catalog, skipped })
 }
@@ -293,7 +293,7 @@ mod tests {
     }
 
     fn imported() -> Imported {
-        import(feed().to_string().as_bytes(), 1_764_000_000_000).unwrap()
+        import(&crate::test_app(), feed().to_string().as_bytes(), 1_764_000_000_000).unwrap()
     }
 
     fn listing<'a>(catalog: &'a Catalog, provider: &str, id: &str) -> &'a Listing {
@@ -363,12 +363,12 @@ mod tests {
 
     #[test]
     fn only_a_feed_with_nothing_usable_is_refused() {
-        assert_eq!(import(b"<html>", 0).unwrap_err(), "models.dev sent something that isn't its model list.");
-        assert!(import(b"{\"models\":{}}", 0).unwrap_err().contains("no providers"));
+        assert_eq!(import(&crate::test_app(), b"<html>", 0).unwrap_err(), "models.dev sent something that isn't its model list.");
+        assert!(import(&crate::test_app(), b"{\"models\":{}}", 0).unwrap_err().contains("no providers"));
         let empty = json!({ "providers": { "x": { "models": { "e": { "type": "embedding" } } } } });
-        assert_eq!(import(empty.to_string().as_bytes(), 0).unwrap_err(), "models.dev's list had no models WackCode could read.");
+        assert_eq!(import(&crate::test_app(), empty.to_string().as_bytes(), 0).unwrap_err(), "models.dev's list had no models WackCode could read.");
         let no_makers = json!({ "providers": { "x": { "models": { "m": { "tool_call": true } } } } });
-        assert!(import(no_makers.to_string().as_bytes(), 0).is_ok(), "the makers' records are optional");
+        assert!(import(&crate::test_app(), no_makers.to_string().as_bytes(), 0).is_ok(), "the makers' records are optional");
     }
 
     #[test]

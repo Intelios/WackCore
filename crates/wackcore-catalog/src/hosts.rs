@@ -22,7 +22,7 @@ const HINTS: &[(&str, &str)] = &[
 ];
 
 /// An address as its host (with any port) and path, for comparing: lowercase, without the
-/// request paths WackCode adds itself, and `localhost` as `127.0.0.1`. `None` for anything that
+/// request paths a provider adds itself, and `localhost` as `127.0.0.1`. `None` for anything that
 /// isn't an http(s) address, a template like `${ACCOUNT}` included.
 pub(crate) fn endpoint_key(address: &str) -> Option<(String, String)> {
     let address = address.trim();
