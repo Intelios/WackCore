@@ -1,6 +1,6 @@
 [package]
 name = "wackcore-catalog"
-description = "The model catalogue: context, max output, reasoning and vision for known models, from models.dev."
+description = "The model catalogue: context, max output, reasoning, vision and list prices for known models, from models.dev."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,10 +8,17 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["download"]
+# Fetching the feed, with reqwest. An app that has an HTTP client of its own can turn it off and
+# hand the importers the bytes.
+download = ["dep:reqwest"]
+
 [dependencies]
-reqwest.workspace = true
+reqwest = { workspace = true, optional = true }
 serde.workspace = true
-serde_json.workspace = true
+# Prices are read out of the feed a model at a time, without holding it in memory twice.
+serde_json = { workspace = true, features = ["raw_value"] }
 wackcore-identity.workspace = true
 url.workspace = true
 
@@ -20,3 +27,4 @@ tokio.workspace = true
 
 [[example]]
 name = "update"
+required-features = ["download"]

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-# Listed by hand: `crates/wackcore-usage` is a placeholder until pricing work starts.
+# Listed by hand: `crates/wackcore-usage` is a placeholder until two apps need the same accounting.
 members = [
     "crates/wackcore",
     "crates/wackcore-agent",

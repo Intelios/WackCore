@@ -43,6 +43,7 @@ jobs:
           for part in "" catalog providers agent; do
             cargo check -p wackcore --no-default-features --features "$part" --locked
           done
+          cargo check -p wackcore-catalog --no-default-features --locked
 
   licences:
     runs-on: ubuntu-latest
