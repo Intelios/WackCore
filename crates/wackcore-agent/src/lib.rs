@@ -1,1 +1,7 @@
-//! Keeping a long conversation inside a model's context window: when to compact, where to cut, how to summarise.
+//! Mechanics shared by apps that hold long conversations.
+//!
+//! Only [`compaction`] lives here so far. The loop that runs an app's tools stays with the app.
+
+pub mod compaction;
+
+pub use compaction::{Compacted, Compactor};

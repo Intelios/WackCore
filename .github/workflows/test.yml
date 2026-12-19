@@ -32,6 +32,10 @@ jobs:
         run: cargo test --workspace --locked
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build the documentation
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
       # An app can take any one part of wackcore, so each has to build alone.
       - name: Check each part alone
         shell: bash
