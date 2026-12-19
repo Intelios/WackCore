@@ -1,0 +1,4 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Hello, "}]},"index":0}],"usageMetadata":{"promptTokenCount":1457}}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"wörld 🦀."}]},"index":0,"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":1457,"cachedContentTokenCount":1408,"candidatesTokenCount":20,"thoughtsTokenCount":12,"totalTokenCount":1489}}
+

@@ -1,0 +1,960 @@
+=== https://api.openai.com/v1 gpt-6.2-sol, first message
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 123
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, minimal effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 215
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, low effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 211
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, medium effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 214
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, high effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 212
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, xhigh effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 213
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, max effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 213
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, everything
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 6709
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"prompt_cache_key":"chat-1","max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, everything without effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 6662
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"prompt_cache_key":"chat-1","max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://api.openai.com/v1 gpt-5, first message
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 117
+
+{"model":"gpt-5","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-5, minimal effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 209
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-5, low effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 205
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-5, medium effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 208
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-5, high effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 206
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-5, xhigh effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 207
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-5, max effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 207
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-5, everything
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 6703
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"prompt_cache_key":"chat-1","max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://api.openai.com/v1 gpt-5, everything without effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 6656
+
+{"model":"gpt-5","stream":true,"store":false,"include":["reasoning.encrypted_content"],"prompt_cache_key":"chat-1","max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, first message
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 117
+
+{"model":"gpt-6","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, minimal effort
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 209
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, low effort
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 205
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, medium effort
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 208
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, high effort
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 206
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, xhigh effort
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 207
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, max effort
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 207
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, everything
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+x-opencode-session: chat-1
+content-type: application/json
+host: opencode.ai
+content-length: 6675
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://opencode.ai/zen/v1 gpt-6, everything without effort
+POST https://opencode.ai/zen/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+user-agent: WackCode
+x-opencode-session: chat-1
+content-type: application/json
+host: opencode.ai
+content-length: 6628
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, first message
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 124
+
+{"model":"openai/gpt-6","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, minimal effort
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 216
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, low effort
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 212
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, medium effort
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 215
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, high effort
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 213
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, xhigh effort
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 214
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, max effort
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 214
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, everything
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 6682
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://openrouter.ai/api/v1 openai/gpt-6, everything without effort
+POST https://openrouter.ai/api/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: openrouter.ai
+content-length: 6635
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, first message
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 124
+
+{"model":"openai/gpt-6","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, minimal effort
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 216
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, low effort
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 212
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, medium effort
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 215
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, high effort
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 213
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, xhigh effort
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 214
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, max effort
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 214
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, everything
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 6682
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://ai-gateway.vercel.sh/v1 openai/gpt-6, everything without effort
+POST https://ai-gateway.vercel.sh/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: ai-gateway.vercel.sh
+content-length: 6635
+
+{"model":"openai/gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, first message
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 117
+
+{"model":"gpt-6","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, minimal effort
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 209
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, low effort
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 205
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, medium effort
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 208
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, high effort
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 206
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, xhigh effort
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 207
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, max effort
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 207
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, everything
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 6675
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://resource.openai.azure.com/openai/v1 gpt-6, everything without effort
+POST https://resource.openai.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.openai.azure.com
+content-length: 6628
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, first message
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 117
+
+{"model":"gpt-6","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, minimal effort
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 209
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, low effort
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 205
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, medium effort
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 208
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, high effort
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 206
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, xhigh effort
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 207
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, max effort
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 207
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, everything
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 6675
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://resource.cognitiveservices.azure.com/openai/v1 gpt-6, everything without effort
+POST https://resource.cognitiveservices.azure.com/openai/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: resource.cognitiveservices.azure.com
+content-length: 6628
+
+{"model":"gpt-6","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== http://localhost:1234/v1 qwen3-coder, first message
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 109
+
+{"model":"qwen3-coder","stream":true,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== http://localhost:1234/v1 qwen3-coder, minimal effort
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 159
+
+{"model":"qwen3-coder","stream":true,"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== http://localhost:1234/v1 qwen3-coder, low effort
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 155
+
+{"model":"qwen3-coder","stream":true,"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== http://localhost:1234/v1 qwen3-coder, medium effort
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 158
+
+{"model":"qwen3-coder","stream":true,"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== http://localhost:1234/v1 qwen3-coder, high effort
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 156
+
+{"model":"qwen3-coder","stream":true,"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== http://localhost:1234/v1 qwen3-coder, xhigh effort
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 157
+
+{"model":"qwen3-coder","stream":true,"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== http://localhost:1234/v1 qwen3-coder, max effort
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 157
+
+{"model":"qwen3-coder","stream":true,"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== http://localhost:1234/v1 qwen3-coder, everything
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 6671
+
+{"model":"qwen3-coder","stream":true,"max_output_tokens":20000,"reasoning":{"effort":"high","summary":"auto"},"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"type":"reasoning","id":"rs_2","summary":[]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== http://localhost:1234/v1 qwen3-coder, everything without effort
+POST http://localhost:1234/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: localhost:1234
+content-length: 6624
+
+{"model":"qwen3-coder","stream":true,"max_output_tokens":20000,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"type":"reasoning","id":"rs_2","summary":[]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a chat that began on anthropic-messages
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 810
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a chat that began on openai-responses
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 931
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a chat that began on openai-chat
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 820
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"functions_read_0","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a chat that began on google-generative-ai
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 796
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a chat that began on mistral-conversations
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 806
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap Some(256) of None
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 147
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"max_output_tokens":256,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap Some(256) of None, with effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 239
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":256,"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap None of Some(8192)
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 123
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap None of Some(8192), with effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 215
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap Some(8000) of Some(4096)
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 148
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"max_output_tokens":4096,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap Some(8000) of Some(4096), with effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 240
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":4096,"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap Some(256) of Some(1024)
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 147
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"max_output_tokens":256,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap Some(256) of Some(1024), with effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 239
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"max_output_tokens":256,"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap None of Some(0)
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 123
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, cap None of Some(0), with effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 215
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, no key
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+host: api.openai.com
+content-length: 123
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a key with spaces around it
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 123
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a chat id
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 151
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, an empty chat id
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 123
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a system prompt alone
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 198
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, tools alone
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 935
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}],"tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, no messages
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 62
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[]}
+
+=== https://api.openai.com/v1 gpt-6.2-sol, a reply to continue
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: api.openai.com
+content-length: 277
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"instructions":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust.","input":[{"role":"user","content":[{"type":"input_text","text":"Count."}]},{"role":"assistant","content":[{"type":"output_text","text":"One, two,"}]}]}
+

@@ -1,0 +1,33 @@
+=== text
+{"role":"user","content":[{"type":"text","text":"hi"}]}
+
+=== pictures
+{"role":"user","content":[{"type":"image","media_type":"image/png","data":"AAAA"},{"type":"image","media_type":"image/png","data":"AAAA","label":"photo.png","id":"sha"}]}
+
+=== thinking
+{"role":"assistant","content":[{"type":"thinking","text":"hm"},{"type":"thinking","text":"hm","signature":"sig"}]}
+
+=== tools
+{"role":"assistant","content":[{"type":"tool_use","id":"a","name":"read","input":{"zebra":1,"apple":2}},{"type":"tool_use","id":"b","name":"read","input":"{\"cut"},{"type":"tool_result","tool_use_id":"a","content":"ok","is_error":false},{"type":"tool_result","tool_use_id":"b","content":"no","is_error":true,"images":[{"media_type":"image/png","data":"AAAA","label":"shot","id":"sha"},{"media_type":"image/png","data":"BBBB"}]}]}
+
+=== opaque
+{"role":"assistant","content":[{"type":"opaque","format":"anthropic-messages","value":{"type":"reasoning","id":1}},{"type":"opaque","format":"openai-responses","value":{"type":"reasoning","id":1}},{"type":"opaque","format":"openai-chat","value":{"type":"reasoning","id":1}},{"type":"opaque","format":"google-generative-ai","value":{"type":"reasoning","id":1}},{"type":"opaque","format":"mistral-conversations","value":{"type":"reasoning","id":1}}]}
+
+=== an old line 1
+Message { role: User, content: [ToolResult { tool_use_id: "a", content: "ok", is_error: false, images: [] }] }
+
+=== an old line 2
+Message { role: User, content: [Image { media_type: "image/png", data: "AAAA", label: None, id: None }] }
+
+=== an old line 3
+Message { role: Assistant, content: [Thinking { text: "hm", signature: None }] }
+
+=== stop reasons
+["end_turn","tool_use","max_tokens","refusal",{"other":"pause"}]
+
+=== efforts
+["minimal","low","medium","high","xhigh","max"]
+
+=== usage
+{"input":1,"output":2,"cache_read":3,"cache_write":4}
+

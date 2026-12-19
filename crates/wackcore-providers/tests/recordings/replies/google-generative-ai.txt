@@ -1,0 +1,227 @@
+=== blocked-prompt
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== calls-without-ids
+ToolStart { id: "made-up-1", name: "read" }
+ToolInput { id: "made-up-1", json: "{\"zebra\":1,\"apple\":2}" }
+ToolStart { id: "made-up-2", name: "read" }
+ToolInput { id: "made-up-2", json: "{}" }
+-> ToolUse None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "made-up-1",
+      "name": "read",
+      "input": {
+        "zebra": 1,
+        "apple": 2
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "call_meta",
+        "call_id": "made-up-1",
+        "signature": "Y2FsbA==",
+        "server_id": false
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "made-up-2",
+      "name": "read",
+      "input": {}
+    }
+  ]
+}
+
+=== cut-by-the-cap
+Text("Half")
+-> MaxTokens Some(Usage { input: 49, output: 32, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== error-in-a-list
+-> RateLimited, retry after None
+Quota exceeded
+
+=== error-in-stream
+Text("Half")
+-> Unavailable, retry after None
+The model is overloaded.
+
+=== malformed-call
+-> Other("MALFORMED_FUNCTION_CALL") None
+{
+  "role": "assistant",
+  "content": []
+}
+
+=== safety
+-> Refusal Some(Usage { input: 49, output: 32, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": []
+}
+
+=== signed-text
+Text("One.")
+Text(" Two.")
+Text(" Three.")
+-> EndTurn None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "One. Two."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "text_signature",
+        "signature": "dHdv"
+      }
+    },
+    {
+      "type": "text",
+      "text": " Three."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "part",
+        "part": {
+          "executableCode": {
+            "code": "1"
+          },
+          "thoughtSignature": "Y29kZQ=="
+        }
+      }
+    }
+  ]
+}
+
+=== text
+Text("Hello, ")
+Text("wörld 🦀.")
+-> EndTurn Some(Usage { input: 49, output: 32, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+
+=== thoughts-and-calls
+Thinking("Look ")
+Thinking("first.")
+Text("Reading.")
+ToolStart { id: "fc-1", name: "read" }
+ToolInput { id: "fc-1", json: "{\"path\":\"a.rs\",\"line\":3}" }
+ToolStart { id: "fc-2", name: "now" }
+ToolInput { id: "fc-2", json: "{}" }
+-> ToolUse Some(Usage { input: 49, output: 32, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "thought_signature",
+        "text": "Look first.",
+        "signature": "dGhvdWdodA=="
+      }
+    },
+    {
+      "type": "text",
+      "text": "Reading."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "part",
+        "part": {
+          "text": "",
+          "thoughtSignature": "dGV4dA=="
+        }
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "fc-1",
+      "name": "read",
+      "input": {
+        "path": "a.rs",
+        "line": 3
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "call_meta",
+        "call_id": "fc-1",
+        "signature": "Y2FsbA==",
+        "server_id": true
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "fc-2",
+      "name": "now",
+      "input": {}
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "call_meta",
+        "call_id": "fc-2",
+        "signature": null,
+        "server_id": true
+      }
+    }
+  ]
+}
+
+=== text, ended halfway
+Text("Hello, ")
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== text, dropped halfway
+Text("Hello, ")
+-> Network, retry after None
+The connection to the provider failed: error decoding response body
+
+=== nothing
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== hung up without a word
+-> Network, retry after None
+The connection to the provider failed: error sending request
+

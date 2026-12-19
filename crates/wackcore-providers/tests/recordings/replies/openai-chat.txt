@@ -1,0 +1,286 @@
+=== calls-without-ids
+-> ToolUse None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "made-up-1",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "made-up-2",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+
+=== calls-without-index
+ToolStart { id: "a", name: "re" }
+ToolInput { id: "a", json: "{\"x\"" }
+ToolInput { id: "a", json: ":1}" }
+ToolStart { id: "b", name: "read" }
+ToolInput { id: "b", json: "{}" }
+-> ToolUse None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "a",
+      "name": "read",
+      "input": {
+        "x": 1
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "b",
+      "name": "read",
+      "input": {}
+    }
+  ]
+}
+
+=== data-over-two-lines
+Text("joined")
+-> EndTurn None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "joined"
+    }
+  ]
+}
+
+=== error-in-stream
+Text("Half")
+-> Unavailable, retry after None
+Gateway timeout
+
+=== filtered
+Text("Half")
+-> Refusal None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== finished-with-error
+Text("Half")
+-> Other("error") None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== gemini-signatures
+ToolStart { id: "fc-1", name: "read" }
+ToolInput { id: "fc-1", json: "{\"path\":\"a.rs\"}" }
+-> ToolUse Some(Usage { input: 6, output: 5, cache_read: 4, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "fc-1",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "openai-chat",
+      "value": {
+        "type": "tool_call_extra_content",
+        "call_id": "fc-1",
+        "extra_content": {
+          "google": {
+            "thought_signature": "c2ln"
+          }
+        }
+      }
+    }
+  ]
+}
+
+=== inline-think-tags
+Text("<think>Look.</think>Hi.")
+-> EndTurn None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "<think>Look.</think>Hi."
+    }
+  ]
+}
+
+=== last-event-unfinished
+Text("Hello")
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== no-credit
+-> Invalid, retry after None
+Insufficient credits. Add more using https://openrouter.ai/credits
+
+=== openrouter-claude
+Thinking("Look first.")
+Text("Hi.")
+-> EndTurn Some(Usage { input: 100, output: 25, cache_read: 4000, cache_write: 900 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first."
+    },
+    {
+      "type": "opaque",
+      "format": "openai-chat",
+      "value": {
+        "type": "reasoning",
+        "field": "reasoning",
+        "text": "Look first."
+      }
+    },
+    {
+      "type": "text",
+      "text": "Hi."
+    }
+  ]
+}
+
+=== reasoning-content-and-tools
+Thinking("Look ")
+Thinking("first.")
+Text("Reading.")
+ToolStart { id: "functions.read:0", name: "read" }
+ToolInput { id: "functions.read:0", json: "{\"path\":" }
+ToolStart { id: "functions.now:1", name: "now" }
+ToolInput { id: "functions.now:1", json: "{}" }
+ToolInput { id: "functions.read:0", json: "\"a.rs\"}" }
+-> ToolUse Some(Usage { input: 36, output: 20, cache_read: 64, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first."
+    },
+    {
+      "type": "opaque",
+      "format": "openai-chat",
+      "value": {
+        "type": "reasoning",
+        "field": "reasoning_content",
+        "text": "Look first."
+      }
+    },
+    {
+      "type": "text",
+      "text": "Reading."
+    },
+    {
+      "type": "tool_use",
+      "id": "functions.read:0",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "functions.now:1",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+
+=== text
+Text("Hello, ")
+Text("wörld 🦀.")
+-> EndTurn Some(Usage { input: 49, output: 9, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+
+=== typed-content
+Thinking("Look.")
+Thinking("Again.")
+Text("Hi.")
+-> MaxTokens None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look.Again."
+    },
+    {
+      "type": "text",
+      "text": "Hi."
+    }
+  ]
+}
+
+=== windows-lines-and-noise
+Text("one")
+Text(" two")
+Text(" three")
+-> EndTurn None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "one two three"
+    }
+  ]
+}
+
+=== text, ended halfway
+Text("Hello, ")
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== text, dropped halfway
+Text("Hello, ")
+-> Network, retry after None
+The connection to the provider failed: error decoding response body
+
+=== nothing
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== hung up without a word
+-> Network, retry after None
+The connection to the provider failed: error sending request
+

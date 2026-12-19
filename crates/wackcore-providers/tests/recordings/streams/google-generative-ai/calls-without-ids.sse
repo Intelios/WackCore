@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"read","args":{"zebra":1,"apple":2}},"thought_signature":"Y2FsbA=="},{"functionCall":{"name":"read","args":{}}}]},"index":0,"finishReason":"STOP"}]}
+

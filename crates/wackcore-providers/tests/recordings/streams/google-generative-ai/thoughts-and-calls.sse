@@ -1,0 +1,10 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Look ","thought":true}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"first.","thought":true,"thoughtSignature":"dGhvdWdodA=="}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Reading."}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"","thoughtSignature":"dGV4dA=="}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"fc-1","name":"read","args":{"path":"a.rs","line":3}},"thoughtSignature":"Y2FsbA=="},{"functionCall":{"id":"fc-2","name":"now"}}]},"index":0,"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":1457,"cachedContentTokenCount":1408,"candidatesTokenCount":20,"thoughtsTokenCount":12,"totalTokenCount":1489}}
+

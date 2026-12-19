@@ -1,0 +1,786 @@
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, first message
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, minimal effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 143
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, low effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"LOW"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, medium effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 142
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, high effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, xhigh effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, max effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, everything
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5664
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000,"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-pro, everything without effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5599
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, first message
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, minimal effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 143
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, low effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"LOW"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, medium effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 142
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, high effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, xhigh effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, max effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, everything
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5664
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000,"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta models/gemini-3-flash, everything without effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5599
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, first message
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, minimal effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":1024}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, low effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":2048}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, medium effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":8192}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, high effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":16384}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, xhigh effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":24576}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, max effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":24576}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, everything
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5286
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000,"thinkingConfig":{"includeThoughts":true,"thinkingBudget":16384}},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}}},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.5-pro, everything without effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5221
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}}},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, first message
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, minimal effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":1024}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, low effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":2048}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, medium effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":8192}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, high effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":16384}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, xhigh effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":24576}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, max effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":24576}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, everything
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5286
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000,"thinkingConfig":{"includeThoughts":true,"thinkingBudget":16384}},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}}},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-2.0-flash, everything without effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5221
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}}},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, first message
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, minimal effort
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 143
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, low effort
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"LOW"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, medium effort
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 142
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, high effort
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, xhigh effort
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, max effort
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, everything
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5664
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000,"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta tuned models/my café, everything without effort
+POST https://generativelanguage.googleapis.com/v1beta/models/tuned%20models%2Fmy%20caf%C3%A9:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 5599
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, first message
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, minimal effort
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 143
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, low effort
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 139
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"LOW"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, medium effort
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 142
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, high effort
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, xhigh effort
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, max effort
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+content-type: application/json
+host: opencode.ai
+content-length: 140
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, everything
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+x-opencode-session: chat-1
+content-type: application/json
+host: opencode.ai
+content-length: 5664
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000,"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"HIGH"}},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://opencode.ai/inference/go/v1 gemini-4-argon, everything without effort
+POST https://opencode.ai/inference/go/v1/models/gemini-4-argon:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+user-agent: WackCode
+x-opencode-session: chat-1
+content-type: application/json
+host: opencode.ai
+content-length: 5599
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"generationConfig":{"maxOutputTokens":20000},"contents":[{"role":"user","parts":[{"text":"Look at this."},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/4AAQ"}}]},{"role":"model","parts":[{"text":"Two things"},{"text":" at once."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"},{"functionCall":{"name":"read","args":{}}},{"functionCall":{"name":"read","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"A picture."}}},{"functionResponse":{"name":"read","response":{"error":"No such file"}}},{"functionResponse":{"name":"read","response":{"output":""}}},{"text":"The image returned by tool call functions.read:0 (shot of a page):"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"The image returned by tool call xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"And be quick."}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"b.rs"}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"[Tool error]\nalready framed"}}}]},{"role":"model","parts":[{"functionCall":{"name":"read","args":{"path":"c.rs"}},"thoughtSignature":"skip_thought_signature_validator"},{"text":"After the call."}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"error":"  "}}},{"functionResponse":{"name":"tool","response":{"output":"Stray."}}},{"text":"The image returned by tool call functions.read:0:"},{"inlineData":{"mimeType":"image/png","data":"iVBORw0KGgo="}},{"text":"<note>It is Tuesday.</note>"},{"text":"Go on."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."},{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a chat that began on anthropic-messages
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 666
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a chat that began on openai-responses
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 666
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a chat that began on openai-chat
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 666
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a chat that began on google-generative-ai
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 810
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"Read it."}]},{"role":"model","parts":[{"text":"Look first.","thought":true,"thoughtSignature":"dGhvdWdodA=="},{"text":"Reading.","thoughtSignature":"dGV4dA=="},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}},"id":"fc-1"},"thoughtSignature":"Y2FsbA=="},{"text":"","thoughtSignature":"cGFydA=="}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"},"id":"fc-1"}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a chat that began on mistral-conversations
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 666
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MEDIUM"}},"contents":[{"role":"user","parts":[{"text":"Read it."}]},{"role":"model","parts":[{"text":"Reading."},{"functionCall":{"name":"read","args":{"path":"src/überblick \"final\".rs","line":42,"after":-7,"ratio":0.1,"large":18446744073709551615,"nested":{"zebra":1,"apple":[true,null,"🦀","tab\there","back\\slash"]},"empty":{}}},"thoughtSignature":"skip_thought_signature_validator"}]},{"role":"user","parts":[{"functionResponse":{"name":"read","response":{"output":"fn main() {}\n"}}}]},{"role":"model","parts":[{"text":"Done."}]},{"role":"user","parts":[{"text":"Thanks."}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap Some(256) of None
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 97
+
+{"generationConfig":{"maxOutputTokens":256},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap Some(256) of None, with effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 165
+
+{"generationConfig":{"maxOutputTokens":256,"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap None of Some(8192)
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap None of Some(8192), with effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 143
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap Some(8000) of Some(4096)
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 98
+
+{"generationConfig":{"maxOutputTokens":4096},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap Some(8000) of Some(4096), with effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 166
+
+{"generationConfig":{"maxOutputTokens":4096,"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap Some(256) of Some(1024)
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 97
+
+{"generationConfig":{"maxOutputTokens":256},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap Some(256) of Some(1024), with effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 165
+
+{"generationConfig":{"maxOutputTokens":256,"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap None of Some(0)
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, cap None of Some(0), with effort
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 143
+
+{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingLevel":"MINIMAL"}},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, no key
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a key with spaces around it
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a chat id
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, an empty chat id
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 54
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a system prompt alone
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 155
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"contents":[{"role":"user","parts":[{"text":"hi"}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, tools alone
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 662
+
+{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"tools":[{"functionDeclarations":[{"name":"read","description":"Reads a file.\nOne line per line.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":"integer","nullable":true,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}}}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"]}},{"name":"ls","description":"","parameters":{}},{"name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}}}]}]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, no messages
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 15
+
+{"contents":[]}
+
+=== https://generativelanguage.googleapis.com/v1beta gemini-3-flash, a reply to continue
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse HTTP/1.1
+accept: text/event-stream
+x-goog-api-key: sk-test
+content-type: application/json
+host: generativelanguage.googleapis.com
+content-length: 207
+
+{"systemInstruction":{"parts":[{"text":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."}]},"contents":[{"role":"user","parts":[{"text":"Count."}]},{"role":"model","parts":[{"text":"One, two,"}]}]}
+
+=== an address with a query
+nothing sent: Invalid: Google base URLs cannot include query parameters. Remove the query and enter any API key in the API key field.
+
+=== an address that isn't one
+nothing sent: Invalid: Enter a valid base URL.
+

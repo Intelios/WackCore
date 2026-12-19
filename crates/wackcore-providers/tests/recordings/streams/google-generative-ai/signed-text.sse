@@ -1,0 +1,8 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"One."}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":" Two.","thoughtSignature":"dHdv"}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":" Three."}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"executableCode":{"code":"1"},"thoughtSignature":"Y29kZQ=="}]},"index":0,"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":0}}
+

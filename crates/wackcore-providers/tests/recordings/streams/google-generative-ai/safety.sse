@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"role":"model","parts":[]},"index":0,"finishReason":"SAFETY"}],"usageMetadata":{"promptTokenCount":1457,"cachedContentTokenCount":1408,"candidatesTokenCount":20,"thoughtsTokenCount":12,"totalTokenCount":1489}}
+

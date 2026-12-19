@@ -1,0 +1,152 @@
+=== 400 plain
+-> Invalid, retry after None
+The provider answered with HTTP 400: temperature must be between 0 and 2
+
+=== 400 empty
+-> Invalid, retry after None
+The provider answered with HTTP 400.
+
+=== 400 not json
+-> Invalid, retry after None
+The provider answered with HTTP 400: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+=== 400 too long
+-> ContextOverflow, retry after None
+The provider answered with HTTP 400: This model's maximum context length is 128000 tokens
+
+=== 400 names the key
+-> Invalid, retry after None
+The provider answered with HTTP 400: bad key [key removed] in request
+
+=== 401
+-> Auth, retry after None
+The provider rejected the API key: Incorrect API key provided: [key removed]
+
+=== 401 empty
+-> Auth, retry after None
+The provider rejected the API key: {}
+
+=== 402 no credit
+-> Invalid, retry after None
+The provider answered with HTTP 402: Insufficient credits
+
+=== 403
+-> Auth, retry after None
+The provider rejected the API key: Not for you
+
+=== 404
+-> Invalid, retry after None
+The provider answered with HTTP 404: No such model
+
+=== 408
+-> RateLimited, retry after None
+The provider answered with HTTP 408.
+
+=== 409
+-> RateLimited, retry after None
+The provider answered with HTTP 409: busy
+
+=== 413
+-> ContextOverflow, retry after None
+This chat is too large for this endpoint, so the provider rejected the request (HTTP 413). Start a new chat, or compact this one, then send again. Removing large attachments also helps.
+
+=== 422
+-> Invalid, retry after None
+The provider answered with HTTP 422: {"detail":[{"msg":"field required"}]}
+
+=== 429
+-> RateLimited, retry after None
+The provider answered with HTTP 429: Slow down
+
+=== 429 in seconds
+-> RateLimited, retry after Some(2.5s)
+The provider answered with HTTP 429: Slow down
+
+=== 429 in milliseconds
+-> RateLimited, retry after Some(1.5s)
+The provider answered with HTTP 429.
+
+=== 429 until a past date
+-> RateLimited, retry after Some(0ns)
+The provider answered with HTTP 429.
+
+=== 429 until nonsense
+-> RateLimited, retry after None
+The provider answered with HTTP 429.
+
+=== 429 out of quota
+-> Invalid, retry after None
+The provider answered with HTTP 429: You exceeded your current quota
+
+=== 429 tokens per minute
+-> RateLimited, retry after None
+The provider answered with HTTP 429: too many tokens per minute
+
+=== 429 from google
+-> RateLimited, retry after None
+The provider answered with HTTP 429: Quota exceeded per minute
+
+=== 499
+-> Unavailable, retry after None
+The provider answered with HTTP 499.
+
+=== 500
+-> Unavailable, retry after None
+The provider answered with HTTP 500: The server had an error
+
+=== 502 page
+-> Unavailable, retry after None
+The provider answered with HTTP 502: Bad Gateway
+
+=== 503
+-> Unavailable, retry after Some(5s)
+The provider answered with HTTP 503: Overloaded
+
+=== 504 page
+-> Unavailable, retry after None
+The provider answered with HTTP 504: Gateway timeout
+
+=== 529
+-> Unavailable, retry after None
+The provider answered with HTTP 529: Overloaded
+
+=== moved elsewhere
+-> Invalid, retry after None
+The provider redirected the request to elsewhere.example. WackCode sends a key only to the address you set, so change the connection's base URL to the final address.
+
+=== moved nowhere
+-> Invalid, retry after None
+The provider kept redirecting the request. Change the connection's base URL to the final address.
+
+=== moved within the same address
+POST https://proxy.example/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+host: proxy.example
+content-length: 120
+
+{"model":"some-model","stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}]}
+
+POST https://proxy.example/v2/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+referer: https://proxy.example/v1/chat/completions
+host: proxy.example
+content-length: 120
+
+{"model":"some-model","stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}]}
+
+Text("ok")
+-> EndTurn None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "ok"
+    }
+  ]
+}
+

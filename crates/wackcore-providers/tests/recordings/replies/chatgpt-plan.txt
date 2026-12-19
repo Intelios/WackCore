@@ -1,0 +1,422 @@
+=== a reply
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+Text("Hello")
+-> EndTurn Some(Usage { input: 49, output: 5, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello"
+    }
+  ]
+}
+
+=== a call
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+ToolStart { id: "call_A", name: "read" }
+-> ToolUse Some(Usage { input: 49, output: 5, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "call_A",
+      "name": "read",
+      "input": {}
+    }
+  ]
+}
+
+=== a call without a final list
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> ToolUse None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "call_A",
+      "name": "read",
+      "input": {}
+    }
+  ]
+}
+
+=== a call to someone else's tool
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Invalid, retry after None
+ChatGPT requested a tool outside WackCode.
+
+=== a final list with someone else's tool
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Invalid, retry after None
+ChatGPT requested a tool outside WackCode.
+
+=== an error inside a finished reply
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== a finished reply that isn't
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Invalid, retry after None
+ChatGPT returned an incomplete response.
+
+=== an incomplete reply
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Invalid, retry after None
+ChatGPT returned an incomplete response.
+
+=== a failed reply
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Invalid, retry after None
+ChatGPT usage limit reached. Manage usage in ChatGPT settings.
+
+=== an error event
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== a flat error event
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> RateLimited, retry after None
+ChatGPT is rate limiting requests.
+
+=== an expired sign-in
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer renewed-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> EndTurn Some(Usage { input: 49, output: 5, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello"
+    }
+  ]
+}
+
+=== a sign-in refused twice
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer renewed-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Auth, retry after None
+Sign in to ChatGPT again in Settings › Providers.
+
+=== a refused developer message
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 178
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}],"instructions":"Be brief."}
+
+-> EndTurn Some(Usage { input: 49, output: 5, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello"
+    }
+  ]
+}
+
+=== a developer message refused twice
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 178
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}],"instructions":"Be brief."}
+
+-> Invalid, retry after None
+ChatGPT could not complete this request. Check the selected model and its capabilities.
+
+=== another refused field
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Invalid, retry after None
+ChatGPT could not complete this request. Check the selected model and its capabilities.
+
+=== a rate limit
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> RateLimited, retry after Some(7s)
+ChatGPT is rate limiting requests.
+
+=== a redirect
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 194
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief."},{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+-> Invalid, retry after None
+ChatGPT could not complete this request. Check the selected model and its capabilities.
+
+=== error subscription_sharing_usage_limit_exceeded
+-> Invalid, retry after None
+ChatGPT usage limit reached. Manage usage in ChatGPT settings.
+
+=== error subscription_sharing_user_not_eligible
+-> Invalid, retry after None
+This account or workspace is not eligible for ChatGPT plan usage.
+
+=== error subscription_sharing_unsupported_capability
+-> Invalid, retry after None
+This model or request uses a capability unavailable on your ChatGPT plan.
+
+=== error subscription_sharing_route_not_supported
+-> Invalid, retry after None
+This request is unavailable through ChatGPT plan usage.
+
+=== error subscription_sharing_usage_unavailable
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== error subscription_sharing_user_unavailable
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== error server_error
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== error overloaded_error
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== error subscription_sharing_invalid_user
+-> Auth, retry after None
+Check the ChatGPT account and plan permission in Settings › Providers.
+
+=== error chatpass_v2_scope_not_authorized
+-> Auth, retry after None
+Check the ChatGPT account and plan permission in Settings › Providers.
+
+=== error chatpass_v2_invalid_authorization_context
+-> Auth, retry after None
+Check the ChatGPT account and plan permission in Settings › Providers.
+
+=== error context_length_exceeded
+-> ContextOverflow, retry after None
+This conversation exceeds the model’s context window.
+
+=== error rate_limit_exceeded
+-> RateLimited, retry after None
+ChatGPT is rate limiting requests.
+
+=== status 400 Bad Request
+-> Invalid, retry after None
+ChatGPT could not complete this request. Check the selected model and its capabilities.
+
+=== status 401 Unauthorized
+-> Auth, retry after None
+Sign in to ChatGPT again in Settings › Providers.
+
+=== status 403 Forbidden
+-> Auth, retry after None
+ChatGPT denied access. Check your account, workspace and plan permissions.
+
+=== status 404 Not Found
+-> Invalid, retry after None
+ChatGPT could not complete this request. Check the selected model and its capabilities.
+
+=== status 408 Request Timeout
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== status 429 Too Many Requests
+-> RateLimited, retry after None
+ChatGPT is rate limiting requests.
+
+=== status 500 Internal Server Error
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
+=== status 503 Service Unavailable
+-> Unavailable, retry after None
+ChatGPT is temporarily unavailable. Try again later.
+
