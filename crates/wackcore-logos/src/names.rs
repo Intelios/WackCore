@@ -17,10 +17,13 @@ fn rule(brand: Brand, pattern: &str) -> Rule {
 
 /// Pass 1: Model-family keywords (matched by earliest occurrence in the string).
 /// Capture group 1 always frames the matched keyword so start indices compare fairly across rules.
+///
+/// A name that is also an everyday word ("ergo", "muse", "step") counts only where an id starts, and
+/// with what follows it there, so nobody's own model gets a logo by accident.
 static MODEL_FAMILY_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     vec![
         rule(Brand::Claude, r"(?i)(?:^|[^a-z0-9])(claude|sonnet|opus|haiku)(?:$|[^a-z])"),
-        rule(Brand::Gemma, r"(?i)(?:^|[^a-z0-9])(gemma|codegemma|paligemma)(?:$|[^a-z])"),
+        rule(Brand::Gemma, r"(?i)(?:^|[^a-z0-9])(gemma|codegemma|paligemma|diffusiongemma)(?:$|[^a-z])"),
         rule(Brand::Gemini, r"(?i)(?:^|[^a-z0-9])(gemini|bard|palm)(?:$|[^a-z])"),
         rule(Brand::Glm, r"(?i)(?:^|[^a-z0-9])(glm|chatglm|codegeex|cogview)(?:$|[^a-z])"),
         rule(Brand::Deepseek, r"(?i)(?:^|[^a-z0-9])(deepseek)(?:$|[^a-z])"),
@@ -28,21 +31,21 @@ static MODEL_FAMILY_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Brand::Openai, r"(?i)(?:^|[^a-z0-9])(chatgpt|gpt|codex|dall-e|whisper)(?:$|[^a-z])|(?:^|[^a-z0-9])(o[134](?:-[a-z0-9]+)?)(?:$|[^a-z0-9])"),
         rule(Brand::Grok, r"(?i)(?:^|[^a-z0-9])(grok)(?:$|[^a-z])"),
         rule(Brand::Kimi, r"(?i)(?:^|[^a-z0-9])(kimi)(?:$|[^a-z])"),
-        rule(Brand::Meta, r"(?i)(?:^|[^a-z0-9])(llama|codellama)(?:$|[^a-z])"),
+        rule(Brand::Meta, r"(?i)(?:^|[^a-z0-9])(llama|codellama)(?:$|[^a-z])|(?:^|/)(muse)-(?:spark|ember|glimmer|wonder)"),
         rule(Brand::Cognition, r"(?i)(?:^|[^a-z0-9])(swe[- ]?\d[a-z0-9._-]*)(?:$|[^a-z0-9])"),
-        rule(Brand::Mistral, r"(?i)(?:^|[^a-z0-9])(mistral|mixtral|codestral|pixtral|ministral|devstral|mathstral|magistral)(?:$|[^a-z])"),
-        rule(Brand::Microsoft, r"(?i)(?:^|[^a-z0-9])(phi|wizardlm|copilot)(?:$|[^a-z])"),
-        rule(Brand::Cohere, r"(?i)(?:^|[^a-z0-9])(command-r|command-a|aya)(?:$|[^a-z])"),
+        rule(Brand::Mistral, r"(?i)(?:^|[^a-z0-9])(mistral|mixtral|codestral|pixtral|ministral|devstral|mathstral|magistral|voxtral)(?:$|[^a-z])"),
+        rule(Brand::Microsoft, r"(?i)(?:^|[^a-z0-9])(phi|wizardlm|copilot)(?:$|[^a-z])|(?:^|/)(mai)-(?:code|\d)"),
+        rule(Brand::Cohere, r"(?i)(?:^|[^a-z0-9])(command-r|command-a|aya|north-mini)(?:$|[^a-z])"),
         rule(Brand::Minimax, r"(?i)(?:^|[^a-z0-9])(minimax|abab|hailuo)(?:$|[^a-z])"),
         rule(Brand::Xiaomi, r"(?i)(?:^|[^a-z0-9])(mimo)(?:$|[^a-z])"),
-        rule(Brand::Doubao, r"(?i)(?:^|[^a-z0-9])(doubao|seed-coder|skylark)(?:$|[^a-z])|(豆包)"),
+        rule(Brand::Doubao, r"(?i)(?:^|[^a-z0-9])(doubao|seed-coder|skylark)(?:$|[^a-z])|(?:^|/)(seed)-(?:\d|oss|character|evolving)|(豆包)"),
         rule(Brand::Yi, r"(?i)(?:^|[^a-z0-9])(yi)(?:$|[^a-z])"),
-        rule(Brand::Stepfun, r"(?i)(?:^|[^a-z0-9])(step-[123])(?:$|[^a-z0-9])"),
+        rule(Brand::Stepfun, r"(?i)(?:^|[^a-z0-9])(step-[123])(?:$|[^a-z0-9])|(?:^|/)(step-\d)"),
         rule(Brand::Nvidia, r"(?i)(?:^|[^a-z0-9])(nemotron)(?:$|[^a-z])"),
-        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(nova|titan|bedrock)(?:$|[^a-z])"),
+        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(nova|titan|bedrock)(?:$|[^a-z])|(?:^|/)(ergo)(?:$|:|-\d)"),
         rule(Brand::Perplexity, r"(?i)(?:^|[^a-z0-9])(sonar)(?:$|[^a-z])"),
-        rule(Brand::Hunyuan, r"(?i)(?:^|[^a-z0-9])(hunyuan)(?:$|[^a-z])|(混元)"),
-        rule(Brand::Ernie, r"(?i)(?:^|[^a-z0-9])(ernie|wenxin)(?:$|[^a-z])|(文心)"),
+        rule(Brand::Hunyuan, r"(?i)(?:^|[^a-z0-9])(hunyuan)(?:$|[^a-z])|(?:^|/)(hy\d)|(混元)"),
+        rule(Brand::Ernie, r"(?i)(?:^|[^a-z0-9])(ernie|wenxin|cobuddy)(?:$|[^a-z])|(文心)"),
         rule(Brand::Huggingface, r"(?i)(?:^|[^a-z0-9])(smollm|starcoder|zephyr)(?:$|[^a-z])"),
     ]
 });
@@ -235,5 +238,54 @@ mod tests {
         assert_eq!(resolve("o300-custom", None, "Local", "http://localhost:1234/v1"), None);
         assert_eq!(resolve("yielding-model", None, "Local", ""), None);
         assert_eq!(resolve("", None, "", ""), None);
+    }
+
+    #[test]
+    fn everyday_words_count_only_as_model_names() {
+        for (name, brand) in [
+            ("hy4:cloud", Brand::Hunyuan),
+            ("tencent/hy3-preview", Brand::Hunyuan),
+            ("ergo:cloud", Brand::Nova),
+            ("amazon-ergo-1.0", Brand::Nova),
+            ("ergo-1.0", Brand::Nova),
+            ("step-5-preview-free", Brand::Stepfun),
+            ("step-1o-turbo-vision", Brand::Stepfun),
+            ("muse-spark-1.3-contributor-free", Brand::Meta),
+            ("meta/muse-ember-1.1:free", Brand::Meta),
+            ("seed-2.1-pro", Brand::Doubao),
+            ("mai-code-2-flash", Brand::Microsoft),
+            ("voxtral-small-latest", Brand::Mistral),
+            ("swe-2-max", Brand::Cognition),
+            ("devin/claude-opus-5-5", Brand::Claude),
+            ("zai-glm-5-3", Brand::Glm),
+        ] {
+            assert_eq!(for_model(name), Some(brand), "{name}");
+        }
+        for name in ["ox-alpha", "cat-jam-free", "compactor", "ergonomic-7b", "my-ergo-1", "cogito-ergo", "muse", "bemuse-spark", "seed-data", "first-step-5", "shy4", "mail-code", ""] {
+            assert_eq!(for_model(name), None, "{name}");
+        }
+    }
+
+    /// Every model in the built-in catalogue whose maker has a logo gets it from its bare id alone,
+    /// which is all many tools record. When a refreshed catalogue fails this, a maker has started a
+    /// new line: teach the rules its name, or list it here with the reason.
+    #[test]
+    fn the_catalogues_models_are_known_without_their_makers() {
+        // Named for what they do, not who made them.
+        const UNKNOWN: &[&str] = &["google/deep-research-max-preview-04-2026", "google/deep-research-preview-04-2026"];
+        let mut checked = 0;
+        for model in &wackcore_catalog::bundled().models {
+            let Some((maker, id)) = model.id.split_once('/') else { continue };
+            let Some(brand) = match_text(maker) else { continue };
+            checked += 1;
+            match for_model(id) {
+                None => assert!(UNKNOWN.contains(&model.id.as_str()), "{} has no logo", model.id),
+                Some(Brand::Gemma) if brand == Brand::Gemini => {}
+                // NVIDIA names its versions of other makers' open models after both.
+                Some(_) if brand == Brand::Nvidia => {}
+                Some(found) => assert_eq!(found, brand, "{}", model.id),
+            }
+        }
+        assert!(checked > 300, "only {checked} models had a maker with a logo");
     }
 }

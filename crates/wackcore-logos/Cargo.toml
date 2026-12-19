@@ -10,3 +10,7 @@ publish.workspace = true
 
 [dependencies]
 regex = "1"
+
+[dev-dependencies]
+# Its makers' records check that no known model goes without its logo.
+wackcore-catalog.workspace = true
