@@ -1,0 +1,1223 @@
+//! The one HTTP client behind all five wire formats, and the provider's own model list
+//! (Settings › Providers' Fetch models).
+
+use std::{
+    collections::HashSet,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use async_trait::async_trait;
+use futures::StreamExt;
+use serde_json::Value;
+
+use crate::{
+    DeltaSink, LlmError, Provider, Request, Response, WireFormat, anthropic, chat, compat::Compat, error::ErrorKind,
+    google, mistral, responses, sse::SseParser,
+};
+
+pub const CHATGPT_API: &str = "https://api.openai.com/v1";
+pub const CHATGPT_LIMIT: &str = "ChatGPT usage limit reached. Manage usage in ChatGPT settings.";
+
+/// The engine owns renewable credentials. A rejected token lets concurrent callers share one renewal.
+#[async_trait]
+pub trait ChatGptSession: Send + Sync {
+    async fn access(&self, rejected: Option<&str>) -> Result<String, LlmError>;
+}
+
+/// Per-request authentication comes from a renewable ChatGPT session, a fixed API key,
+/// or no credential for keyless local servers. The shared HTTP clients hold no credentials.
+pub struct HttpProvider {
+    format: WireFormat,
+    base_url: String,
+    api_key: String,
+    plan: Option<std::sync::Arc<dyn ChatGptSession>>,
+}
+
+impl HttpProvider {
+    pub fn new(format: WireFormat, base_url: &str, api_key: &str) -> Result<Self, String> {
+        Ok(Self {
+            format,
+            base_url: base_url.trim().trim_end_matches('/').to_string(),
+            api_key: api_key.trim().to_string(),
+            plan: None,
+        })
+    }
+
+    /// The destination and protocol are fixed even if the connection file was edited.
+    pub fn chatgpt(session: std::sync::Arc<dyn ChatGptSession>) -> Self {
+        Self { format: WireFormat::OpenaiResponses, base_url: CHATGPT_API.into(), api_key: String::new(), plan: Some(session) }
+    }
+
+    /// The network client for a request starting now. A provider is built for every run, so the
+    /// client is shared instead: one per Tokio runtime (a pooled connection belongs to the runtime
+    /// that opened it), which keeps connections to a provider open between messages rather than
+    /// paying for a new TLS handshake each time. It holds no key: that goes on each request.
+    fn client(&self) -> Result<reqwest::Client, LlmError> {
+        type Clients = std::sync::Mutex<std::collections::HashMap<(tokio::runtime::Id, bool), reqwest::Client>>;
+        static CLIENTS: std::sync::LazyLock<Clients> =
+            std::sync::LazyLock::new(Default::default);
+        let runtime = tokio::runtime::Handle::try_current().ok().map(|handle| (handle.id(), self.plan.is_some()));
+        if let Some(runtime) = runtime
+            && let Some(client) = CLIENTS.lock().unwrap_or_else(|error| error.into_inner()).get(&runtime)
+        {
+            return Ok(client.clone());
+        }
+        let client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(30))
+            // A reply can take many minutes, but silence for this long means the connection died.
+            .read_timeout(Duration::from_secs(300))
+            .redirect(if self.plan.is_some() { reqwest::redirect::Policy::none() } else { same_origin_redirects() })
+            // The web tools turn on reqwest's decompression for the whole build; provider streams
+            // stay uncompressed, as they always were.
+            .no_gzip()
+            .no_brotli()
+            .no_deflate()
+            .build()
+            .map_err(|error| self.fail(LlmError::new(ErrorKind::Network, format!("Could not set up the network client: {error}"))))?;
+        if let Some(runtime) = runtime {
+            CLIENTS.lock().unwrap_or_else(|error| error.into_inner()).insert(runtime, client.clone());
+        }
+        Ok(client)
+    }
+
+    /// The resolved base URL this provider sends requests to.
+    pub fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
+    /// The wire format this provider speaks.
+    pub fn format(&self) -> WireFormat {
+        self.format
+    }
+
+    fn url(&self, model: &str) -> Result<String, LlmError> {
+        Ok(match self.format {
+            WireFormat::AnthropicMessages if self.base_url.ends_with("/v1") => format!("{}/messages", self.base_url),
+            WireFormat::AnthropicMessages => format!("{}/v1/messages", self.base_url),
+            WireFormat::OpenaiResponses => format!("{}/responses", self.base_url),
+            WireFormat::OpenaiChat => format!("{}/chat/completions", self.base_url),
+            WireFormat::MistralConversations if self.base_url.ends_with("/v1") => {
+                format!("{}/chat/completions", self.base_url)
+            }
+            WireFormat::MistralConversations => format!("{}/v1/chat/completions", self.base_url),
+            WireFormat::GoogleGenerativeAi => {
+                let mut url = reqwest::Url::parse(&self.base_url)
+                    .map_err(|_| LlmError::new(ErrorKind::Invalid, "Enter a valid base URL."))?;
+                if url.query().is_some() {
+                    return Err(LlmError::new(
+                        ErrorKind::Invalid,
+                        "Google base URLs cannot include query parameters. Remove the query and enter any API key in the API key field.",
+                    ));
+                }
+                let bare = model.trim().strip_prefix("models/").unwrap_or(model.trim());
+                let encoded = encode_path_segment(bare);
+                let path = format!("{}/models/{encoded}:streamGenerateContent", url.path().trim_end_matches('/'));
+                url.set_path(&path);
+                url.set_fragment(None);
+                url.set_query(Some("alt=sse"));
+                url.to_string()
+            }
+        })
+    }
+
+    fn host_is(&self, host: &str) -> bool {
+        reqwest::Url::parse(&self.base_url)
+            .ok()
+            .and_then(|url| url.host_str().map(|h| h.eq_ignore_ascii_case(host)))
+            .unwrap_or(false)
+    }
+
+    /// Removes the key from text that may be shown or stored, in case a server echoes it back.
+    fn redact(&self, text: &str) -> String {
+        if self.api_key.is_empty() { text.to_string() } else { text.replace(&self.api_key, "[key removed]") }
+    }
+
+    fn fail(&self, mut error: LlmError) -> LlmError {
+        error.message = self.redact(&error.message);
+        error
+    }
+}
+
+/// Percent-encodes characters that would break a URL path segment while leaving normal model-id
+/// characters (`a-z`, `A-Z`, `0-9`, `-`, `_`, `.`, `~`) readable.
+fn encode_path_segment(segment: &str) -> String {
+    let mut out = String::with_capacity(segment.len());
+    for byte in segment.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// The most a model list may be: a long gateway's is a few hundred kilobytes.
+const LIST_CAP: usize = 8 * 1024 * 1024;
+/// Anthropic and Google page their lists; this many pages is far past any real one.
+const LIST_PAGES: usize = 20;
+
+impl HttpProvider {
+    /// Where the provider lists its models, beside the address chat requests go to. Anthropic's
+    /// and Mistral's sit behind `/v1`, which their base addresses leave out, as [`Self::url`] does.
+    fn models_url(&self) -> String {
+        match self.format {
+            WireFormat::AnthropicMessages | WireFormat::MistralConversations if self.base_url.ends_with("/v1") => {
+                format!("{}/models", self.base_url)
+            }
+            WireFormat::AnthropicMessages | WireFormat::MistralConversations => format!("{}/v1/models", self.base_url),
+            WireFormat::OpenaiResponses | WireFormat::OpenaiChat | WireFormat::GoogleGenerativeAi => {
+                format!("{}/models", self.base_url)
+            }
+        }
+    }
+
+    /// The ids of the models the provider offers, in its own order, for Settings › Providers'
+    /// Fetch models. Sent only when the user asks, to the address they set and its own origin;
+    /// without a key (a server on this Mac) no credential header is sent at all. The error is
+    /// the user's sentence, with any echoed key removed.
+    pub async fn list_models(&self) -> Result<Vec<String>, String> {
+        if self.plan.is_some() {
+            return Err("Refresh ChatGPT models in Settings › Providers.".into());
+        }
+        let host = reqwest::Url::parse(&self.base_url)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_string))
+            .unwrap_or_else(|| self.base_url.clone());
+        let mut ids = Vec::new();
+        let mut seen = HashSet::new();
+        let mut seen_tokens = HashSet::new();
+        let mut cursor: Option<String> = None;
+        for _ in 0..LIST_PAGES {
+            let mut url = reqwest::Url::parse(&self.models_url())
+                .map_err(|_| "Enter a valid base URL, such as https://api.example.com/v1.".to_string())?;
+            if self.format == WireFormat::GoogleGenerativeAi && url.query().is_some() {
+                return Err(
+                    "Google base URLs cannot include query parameters. Remove the query and enter any API key in the API key field."
+                        .to_string(),
+                );
+            }
+            match self.format {
+                WireFormat::AnthropicMessages => {
+                    url.query_pairs_mut().append_pair("limit", "1000");
+                    if let Some(after) = &cursor {
+                        url.query_pairs_mut().append_pair("after_id", after);
+                    }
+                }
+                WireFormat::GoogleGenerativeAi => {
+                    if let Some(token) = &cursor {
+                        url.query_pairs_mut().append_pair("pageToken", token);
+                    }
+                }
+                _ => {}
+            }
+            let mut call = self.client().map_err(|error| error.message)?.get(url.clone()).timeout(Duration::from_secs(30)).header("accept", "application/json");
+            if self.host_is("opencode.ai") {
+                call = call.header("user-agent", "WackCode");
+            }
+            if self.format == WireFormat::AnthropicMessages {
+                let version = if self.host_is("api.anthropic.com") {
+                    anthropic::VERSION_MODERN
+                } else {
+                    anthropic::VERSION_COMPAT
+                };
+                call = call.header("anthropic-version", version);
+            }
+            if !self.api_key.is_empty() {
+                call = match self.format {
+                    WireFormat::AnthropicMessages => call.header("x-api-key", &self.api_key),
+                    WireFormat::GoogleGenerativeAi => call.header("x-goog-api-key", &self.api_key),
+                    _ => call.bearer_auth(&self.api_key),
+                };
+            }
+            let reply = call.send().await.map_err(|error| self.redact(&unreachable(&host, error)))?;
+            let status = reply.status();
+            if status.is_redirection() {
+                return Err(self.redact(&moved(&reply).message));
+            }
+            let body = read_capped(reply, LIST_CAP, &host).await.map_err(|error| self.redact(&error))?;
+            if !status.is_success() {
+                let detail = error_detail(&String::from_utf8_lossy(&body));
+                let detail = if detail.trim().is_empty() { String::new() } else { format!(": {}", detail.trim()) };
+                let code = status.as_u16();
+                return Err(self.redact(&match code {
+                    401 | 403 => format!("{host} did not accept the API key ({code}){detail}"),
+                    404 => format!("{host} has no model list at {}. Add the models by hand.", url.path()),
+                    _ => format!("{host} answered with HTTP {code}{detail}"),
+                }));
+            }
+            let json: Value = serde_json::from_slice(&body)
+                .map_err(|_| format!("{host} answered, but not with a model list WackCode can read."))?;
+            let before = ids.len();
+            for id in model_ids(&json) {
+                if seen.insert(id.clone()) {
+                    ids.push(id);
+                }
+            }
+            match self.format {
+                WireFormat::AnthropicMessages => {
+                    let next = json["last_id"].as_str().map(str::to_string).or_else(|| ids.last().cloned());
+                    if json["has_more"].as_bool() != Some(true) || ids.len() == before || next == cursor {
+                        break;
+                    }
+                    cursor = next;
+                }
+                WireFormat::GoogleGenerativeAi => {
+                    let next = json["nextPageToken"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|token| !token.is_empty())
+                        .map(str::to_string);
+                    let Some(next) = next else { break };
+                    if !seen_tokens.insert(next.clone()) {
+                        break;
+                    }
+                    cursor = Some(next);
+                }
+                _ => break,
+            }
+        }
+        if ids.is_empty() {
+            return Err(format!("{host} listed no models. Add them by hand."));
+        }
+        Ok(ids)
+    }
+}
+
+/// The ids in a model list, whichever shape it came in: OpenAI's `data[].id`, a `models[]` list
+/// of ids or names (Google's `models/` prefix taken off), or a bare array.
+fn model_ids(json: &Value) -> Vec<String> {
+    let items = json["data"].as_array().or(json["models"].as_array()).or(json.as_array());
+    items
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            let id = item.as_str().or(item["id"].as_str()).or(item["name"].as_str())?.trim();
+            let id = id.strip_prefix("models/").unwrap_or(id);
+            (!id.is_empty()).then(|| id.to_string())
+        })
+        .collect()
+}
+
+/// A reply's body, refused past `cap` bytes (by its stated length, and again while reading).
+async fn read_capped(mut reply: reqwest::Response, cap: usize, host: &str) -> Result<Vec<u8>, String> {
+    let too_big = || format!("{host} sent a model list too large to read.");
+    if reply.content_length().is_some_and(|length| length as usize > cap) {
+        return Err(too_big());
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = reply
+        .chunk()
+        .await
+        .map_err(|error| format!("The answer from {host} broke off: {}", error.without_url()))?
+    {
+        body.extend_from_slice(&chunk);
+        if body.len() > cap {
+            return Err(too_big());
+        }
+    }
+    Ok(body)
+}
+
+/// A request that never got an answer, as a sentence naming the host.
+fn unreachable(host: &str, error: reqwest::Error) -> String {
+    if error.is_timeout() {
+        format!("{host} didn't answer in time.")
+    } else if error.is_connect() {
+        format!("Couldn't connect to {host}.")
+    } else {
+        format!("The request to {host} failed: {}", error.without_url())
+    }
+}
+
+enum Decoder {
+    Anthropic(anthropic::Decoder),
+    Chat(chat::Decoder),
+    Responses(responses::Decoder),
+    Google(google::Decoder),
+    Mistral(mistral::Decoder),
+}
+
+#[async_trait]
+impl Provider for HttpProvider {
+    async fn stream(&self, request: &Request, deltas: DeltaSink<'_>) -> Result<Response, LlmError> {
+        let plan = self.plan.is_some();
+        let compat = Compat::resolve(self.format, if plan { CHATGPT_API } else { &self.base_url }, &request.model);
+        let body = match self.format {
+            WireFormat::OpenaiResponses if plan => responses::plan_body(request, &compat),
+            WireFormat::AnthropicMessages => anthropic::body(request, &compat),
+            WireFormat::OpenaiChat => chat::body(request, &compat),
+            WireFormat::OpenaiResponses => responses::body(request, &compat),
+            WireFormat::GoogleGenerativeAi => google::body(request, &compat),
+            WireFormat::MistralConversations => mistral::body(request),
+        };
+        let url = self.url(&request.model).map_err(|error| self.fail(error))?;
+        let mut call = self.client()?.post(url).header("accept", "text/event-stream");
+        if self.format == WireFormat::AnthropicMessages {
+            call = call.header("anthropic-version", compat.anthropic_version);
+        }
+        if !self.api_key.is_empty() {
+            call = match self.format {
+                WireFormat::AnthropicMessages => call.header("x-api-key", &self.api_key),
+                WireFormat::GoogleGenerativeAi => call.header("x-goog-api-key", &self.api_key),
+                _ => call.bearer_auth(&self.api_key),
+            };
+        }
+        if compat.opencode_headers {
+            call = call.header("user-agent", "WackCode");
+            if let Some(session_id) = request.session_id.as_deref().filter(|id| !id.is_empty()) {
+                call = call.header("x-opencode-session", session_id);
+            }
+        }
+        let reply = if let Some(session) = &self.plan {
+            // ChatGPT derives the effective cache key from session-id. Without it
+            // the service can replace even a stable prompt_cache_key on each turn.
+            if let Some(key) = body["prompt_cache_key"].as_str()
+                && let Ok(id) = reqwest::header::HeaderValue::from_str(key)
+            {
+                call = call.header("session-id", id);
+            }
+            send_plan(session.as_ref(), call, body).await?
+        } else {
+            call.json(&body).send().await.map_err(|error| self.fail(network(error)))?
+        };
+
+        let status = reply.status();
+        if status.is_redirection() {
+            return Err(self.fail(moved(&reply)));
+        }
+        if !status.is_success() {
+            let retry_after = parse_retry_after(reply.headers(), SystemTime::now());
+            let text = reply.text().await.unwrap_or_default();
+            let code = error_code(&text);
+            return Err(self.fail(LlmError::from_status_with_code(
+                status.as_u16(),
+                code.as_deref(),
+                &error_detail(&text),
+                retry_after,
+            )));
+        }
+
+        let mut decoder = match self.format {
+            WireFormat::AnthropicMessages => Decoder::Anthropic(anthropic::Decoder::default()),
+            WireFormat::OpenaiChat => Decoder::Chat(chat::Decoder::default()),
+            WireFormat::OpenaiResponses => Decoder::Responses(responses::Decoder::new(plan)),
+            WireFormat::GoogleGenerativeAi => Decoder::Google(google::Decoder::default()),
+            WireFormat::MistralConversations => Decoder::Mistral(mistral::Decoder::default()),
+        };
+        let mut parser = SseParser::default();
+        let mut bytes = reply.bytes_stream();
+        'events: while let Some(chunk) = bytes.next().await {
+            let chunk = chunk.map_err(|error| self.fail(network(error)))?;
+            for event in parser.push(&chunk) {
+                if event.data == "[DONE]" {
+                    continue;
+                }
+                let Ok(data) = serde_json::from_str::<Value>(&event.data) else {
+                    continue;
+                };
+                match &mut decoder {
+                    Decoder::Anthropic(decoder) => decoder.event(&data, deltas),
+                    Decoder::Chat(decoder) => decoder.event(&data, deltas),
+                    Decoder::Responses(decoder) => decoder.event(&data, deltas),
+                    Decoder::Google(decoder) => decoder.event(&data, deltas),
+                    Decoder::Mistral(decoder) => decoder.event(&data, deltas),
+                }
+                .map_err(|error| self.fail(error))?;
+                if plan && data["type"] == "response.completed" {
+                    break 'events;
+                }
+            }
+        }
+        match decoder {
+            Decoder::Anthropic(decoder) => decoder.finish(),
+            Decoder::Chat(decoder) => decoder.finish(),
+            Decoder::Responses(decoder) => decoder.finish(),
+            Decoder::Google(decoder) => decoder.finish(),
+            Decoder::Mistral(decoder) => decoder.finish(),
+        }
+    }
+
+    /// Only Anthropic's own endpoint is known to run tool search; a proxy speaking the same format
+    /// may not, and the agent's own search tool works everywhere.
+    fn native_tool_search(&self) -> bool {
+        self.format == WireFormat::AnthropicMessages && self.host_is("api.anthropic.com")
+    }
+}
+
+/// Only a validation failure identifying the leading developer message or missing
+/// instructions can switch formats. Never replay a started stream or a usage failure.
+async fn send_plan(session: &dyn ChatGptSession, call: reqwest::RequestBuilder, mut body: Value) -> Result<reqwest::Response, LlmError> {
+    let mut token = session.access(None).await?;
+    let mut renewed = false;
+    loop {
+        let request = call.try_clone().ok_or_else(|| LlmError::new(ErrorKind::Invalid, "Could not build the ChatGPT request."))?;
+        let reply = request.json(&body).bearer_auth(&token).send().await.map_err(network)?;
+        let status = reply.status();
+        if status.is_success() {
+            return Ok(reply);
+        }
+        if status == reqwest::StatusCode::UNAUTHORIZED && !renewed {
+            token = session.access(Some(&token)).await?;
+            renewed = true;
+            continue;
+        }
+        let retry_after = parse_retry_after(reply.headers(), SystemTime::now());
+        let bytes = read_capped(reply, 65536, "OpenAI").await.unwrap_or_default();
+        let parsed = serde_json::from_slice::<Value>(&bytes).unwrap_or_default();
+        let error = &parsed["error"];
+        let code = error["code"].as_str().or_else(|| error["type"].as_str());
+        if matches!(status.as_u16(), 400 | 422)
+            && matches!(code, None | Some("invalid_request_error" | "invalid_value" | "missing_required_parameter"
+                | "unsupported_value" | "unsupported_parameter" | "subscription_sharing_unsupported_capability"))
+            && matches!(error["param"].as_str(), Some("instructions" | "input[0]" | "input[0].role" | "input[0].content"))
+            && responses::restore_plan_instructions(&mut body)
+        {
+            continue;
+        }
+        let mut problem = plan_error(status.as_u16(), error);
+        problem.retry_after = retry_after;
+        return Err(problem);
+    }
+}
+
+/// Apply plan semantics before generic 429 retry or API-key advice. Do not echo server text.
+pub fn plan_error(status: u16, error: &Value) -> LlmError {
+    use ErrorKind::*;
+    let code = error["code"].as_str().or_else(|| error["type"].as_str()).unwrap_or_default();
+    let (kind, message) = match code {
+        "subscription_sharing_usage_limit_exceeded" => (Invalid, CHATGPT_LIMIT),
+        "subscription_sharing_user_not_eligible" => (Invalid, "This account or workspace is not eligible for ChatGPT plan usage."),
+        "subscription_sharing_unsupported_capability" => {
+            (Invalid, "This model or request uses a capability unavailable on your ChatGPT plan.")
+        }
+        "subscription_sharing_route_not_supported" => (Invalid, "This request is unavailable through ChatGPT plan usage."),
+        "subscription_sharing_usage_unavailable" | "subscription_sharing_user_unavailable" | "server_error" | "overloaded_error" => {
+            (Unavailable, "ChatGPT is temporarily unavailable. Try again later.")
+        }
+        "subscription_sharing_invalid_user" | "chatpass_v2_scope_not_authorized" | "chatpass_v2_invalid_authorization_context" => {
+            (Auth, "Check the ChatGPT account and plan permission in Settings › Providers.")
+        }
+        "context_length_exceeded" => (ContextOverflow, "This conversation exceeds the model’s context window."),
+        "rate_limit_exceeded" => (RateLimited, "ChatGPT is rate limiting requests."),
+        _ => match status {
+            401 => (Auth, "Sign in to ChatGPT again in Settings › Providers."),
+            403 => (Auth, "ChatGPT denied access. Check your account, workspace and plan permissions."),
+            429 => (RateLimited, "ChatGPT is rate limiting requests."),
+            408 | 500..=599 => (Unavailable, "ChatGPT is temporarily unavailable. Try again later."),
+            _ => (
+                Invalid,
+                "ChatGPT could not complete this request. Check the selected model and its capabilities.",
+            ),
+        },
+    };
+    LlmError::new(kind, message)
+}
+
+/// Parses `retry-after-ms` (OpenAI, Azure, Anthropic) or `retry-after` (integer/float seconds or
+/// RFC 9110 HTTP-date).
+fn parse_retry_after(headers: &reqwest::header::HeaderMap, now: SystemTime) -> Option<Duration> {
+    if let Some(raw) = headers.get("retry-after-ms").and_then(|v| v.to_str().ok()).map(str::trim)
+        && let Ok(ms) = raw.parse::<f64>()
+        && ms.is_finite()
+        && ms >= 0.0
+    {
+        return Some(Duration::from_secs_f64(ms / 1000.0));
+    }
+    let raw = headers.get("retry-after").and_then(|v| v.to_str().ok())?.trim();
+    if let Ok(seconds) = raw.parse::<f64>()
+        && seconds.is_finite()
+        && seconds >= 0.0
+    {
+        return Some(Duration::from_secs_f64(seconds));
+    }
+    let target = parse_http_date(raw)?;
+    Some(target.duration_since(now).unwrap_or(Duration::ZERO))
+}
+
+/// Parses RFC 9110 HTTP-date formats:
+/// - IMF-fixdate: `Wed, 21 Oct 2026 07:28:00 GMT`
+/// - RFC 850: `Wednesday, 21-Oct-26 07:28:00 GMT`
+/// - ANSI C asctime: `Wed Oct 21 07:28:00 2026`
+fn parse_http_date(raw: &str) -> Option<SystemTime> {
+    let raw = raw.trim();
+    let (day, month, year, hms) = if let Some((_, rest)) = raw.split_once(',') {
+        let parts: Vec<&str> = rest.split_whitespace().collect();
+        match parts.as_slice() {
+            // IMF-fixdate: "21 Oct 2026 07:28:00 GMT"
+            [d, m, y, hms, "GMT"] => (d.parse::<u32>().ok()?, parse_month(m)?, y.parse::<i64>().ok()?, *hms),
+            // RFC 850: "21-Oct-26 07:28:00 GMT"
+            [dmy, hms, "GMT"] => {
+                let mut segs = dmy.split('-');
+                let d = segs.next()?.parse::<u32>().ok()?;
+                let m = parse_month(segs.next()?)?;
+                let y_raw = segs.next()?.parse::<i64>().ok()?;
+                if segs.next().is_some() {
+                    return None;
+                }
+                let y = if y_raw < 70 { 2000 + y_raw } else if y_raw < 100 { 1900 + y_raw } else { y_raw };
+                (d, m, y, *hms)
+            }
+            _ => return None,
+        }
+    } else {
+        // asctime: "Wed Oct 21 07:28:00 2026"
+        let parts: Vec<&str> = raw.split_whitespace().collect();
+        match parts.as_slice() {
+            [_, m, d, hms, y] => (d.parse::<u32>().ok()?, parse_month(m)?, y.parse::<i64>().ok()?, *hms),
+            _ => return None,
+        }
+    };
+
+    if !(1..=31).contains(&day) || !(1970..=9999).contains(&year) {
+        return None;
+    }
+    let mut time = hms.split(':');
+    let hour: u64 = time.next()?.parse().ok()?;
+    let minute: u64 = time.next()?.parse().ok()?;
+    let second: u64 = time.next()?.parse().ok()?;
+    if time.next().is_some() || hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+    let days = days_from_civil(year, month, day)?;
+    if days < 0 {
+        return None;
+    }
+    let secs = (days as u64).checked_mul(86_400)? + hour * 3_600 + minute * 60 + second;
+    UNIX_EPOCH.checked_add(Duration::from_secs(secs))
+}
+
+fn parse_month(word: &str) -> Option<u32> {
+    Some(match word.to_ascii_lowercase().as_str() {
+        "jan" => 1,
+        "feb" => 2,
+        "mar" => 3,
+        "apr" => 4,
+        "may" => 5,
+        "jun" => 6,
+        "jul" => 7,
+        "aug" => 8,
+        "sep" => 9,
+        "oct" => 10,
+        "nov" => 11,
+        "dec" => 12,
+        _ => return None,
+    })
+}
+
+/// Howard Hinnant's `days_from_civil`: days since 1970-01-01 in the proleptic Gregorian calendar.
+fn days_from_civil(year: i64, month: u32, day: u32) -> Option<i64> {
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => return None,
+    };
+    if day == 0 || day > max_day {
+        return None;
+    }
+    let y = year - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400) as u64;
+    let m = month as u64;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day as u64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe as i64 - 719_468)
+}
+
+/// Redirects are followed only within the address's own origin, five at most. reqwest strips the
+/// standard credential headers on a hop to another host, but not custom key headers (`x-api-key`,
+/// `x-goog-api-key`), so a key would otherwise follow a redirect anywhere (docs/security.md).
+pub(crate) fn same_origin_redirects() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let leaves = attempt.previous().first().is_some_and(|first| first.origin() != attempt.url().origin());
+        if leaves || attempt.previous().len() > 5 { attempt.stop() } else { attempt.follow() }
+    })
+}
+
+/// A redirect that was not followed: to another host, or one too many.
+fn moved(reply: &reqwest::Response) -> LlmError {
+    let to = reply
+        .headers()
+        .get("location")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|location| reply.url().join(location).ok())
+        .and_then(|url| url.host_str().map(str::to_string));
+    let message = match to {
+        Some(host) => format!(
+            "The provider redirected the request to {host}. WackCode sends a key only to the address you set, so change the connection's base URL to the final address."
+        ),
+        None => "The provider kept redirecting the request. Change the connection's base URL to the final address.".to_string(),
+    };
+    LlmError::new(ErrorKind::Invalid, message)
+}
+
+fn network(error: reqwest::Error) -> LlmError {
+    let message = if error.is_timeout() {
+        "The provider stopped answering.".to_string()
+    } else if error.is_connect() {
+        "Could not connect to the provider.".to_string()
+    } else {
+        // reqwest names the URL in its message; the URL holds no key, but the detail is noise.
+        format!("The connection to the provider failed: {}", error.without_url())
+    };
+    LlmError::new(ErrorKind::Network, message)
+}
+
+/// The structured error code or type from a JSON error body, when the provider sent one
+/// (for example OpenAI's `error.code = "insufficient_quota"`, OpenRouter's numeric `error.code = 504`,
+/// or Google's `error.status`).
+fn error_code(body: &str) -> Option<String> {
+    let json = serde_json::from_str::<Value>(body).ok()?;
+    let root = json.as_array().and_then(|arr| arr.first()).unwrap_or(&json);
+    crate::error::json_error_code(&root["error"]["code"])
+        .or_else(|| crate::error::json_error_code(&root["error"]["type"]))
+        .or_else(|| crate::error::json_error_code(&root["error"]["status"]))
+        .or_else(|| crate::error::json_error_code(&root["code"]))
+        .or_else(|| crate::error::json_error_code(&root["type"]))
+}
+
+/// The provider's own words from an error body, whichever shape it used (including Google's
+/// array-wrapped streaming errors `[{"error": {"message": ...}}]`).
+fn error_detail(body: &str) -> String {
+    let Ok(json) = serde_json::from_str::<Value>(body) else {
+        return body.chars().take(400).collect();
+    };
+    let root = json.as_array().and_then(|arr| arr.first()).unwrap_or(&json);
+    root["error"]["message"]
+        .as_str()
+        .or(root["message"].as_str())
+        .or(root["error"].as_str())
+        .or(root["detail"].as_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| body.chars().take(400).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    use super::*;
+    use crate::{Message, StopReason, stream_with_retry, testing};
+
+    /// A one-file HTTP server: answers each connection with the next canned reply and keeps what
+    /// it was sent.
+    async fn serve(replies: Vec<String>) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let record = seen.clone();
+        tokio::spawn(async move {
+            for reply in replies {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                let mut buffer = [0u8; 4096];
+                loop {
+                    let read = socket.read(&mut buffer).await.unwrap();
+                    request.extend_from_slice(&buffer[..read]);
+                    let text = String::from_utf8_lossy(&request);
+                    if let Some(split) = text.find("\r\n\r\n") {
+                        let length = text
+                            .lines()
+                            .find_map(|line| {
+                                line.to_ascii_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .map(|v| v.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap_or(0);
+                        if request.len() >= split + 4 + length {
+                            break;
+                        }
+                    }
+                    if read == 0 {
+                        break;
+                    }
+                }
+                record.lock().unwrap().push(String::from_utf8_lossy(&request).to_string());
+                socket.write_all(reply.as_bytes()).await.unwrap();
+                socket.shutdown().await.ok();
+            }
+        });
+        (address, seen)
+    }
+
+    fn sse(body: &str) -> String {
+        format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n{body}")
+    }
+
+    fn request() -> Request {
+        Request {
+            model: "m".into(),
+            system: vec![],
+            messages: vec![Message::user("hi")],
+            tools: vec![],
+            max_output_tokens: None,
+            output_limit: None,
+            effort: None,
+            session_id: None,
+        }
+    }
+
+    const CHAT_REPLY: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+    const GOOGLE_REPLY: &str = "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hi from Gemini\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":5}}\n\n";
+    const MISTRAL_REPLY: &str = "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"text\",\"text\":\"Bonjour\"}]},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+
+    struct Session;
+    #[async_trait]
+    impl ChatGptSession for Session {
+        async fn access(&self, rejected: Option<&str>) -> Result<String, LlmError> {
+            if rejected == Some("first-token") {
+                Ok("renewed-token".into())
+            } else {
+                Ok("first-token".into())
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn plan_routes_followups_by_the_chat_id_and_counts_only_reported_hits() {
+        let completed = |cached| sse(&format!(
+            "data: {}\n\n",
+            serde_json::json!({"type":"response.completed","response":{"status":"completed",
+                "output":[{"type":"message","content":[{"text":"red"}]}],
+                "usage":{"input_tokens":1457,"output_tokens":5,"input_tokens_details":{"cached_tokens":cached,"cache_write_tokens":0}}
+            }})
+        ));
+        let (address, seen) = serve(vec![completed(0), completed(1408), completed(0), completed(0), completed(0)]).await;
+        let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+        provider.base_url = address.clone();
+        let mut chat = Request { model: "gpt-6.3-astra".into(), session_id: Some("chat-a".into()), ..request() };
+        let first = provider.stream(&chat, &|_| {}).await.unwrap();
+        assert_eq!(first.usage.unwrap().cache_read, 0);
+        chat.messages.extend([first.message, Message::user("again")]);
+        let next = provider.stream(&chat, &|_| {}).await.unwrap();
+        assert_eq!(next.usage.unwrap(), crate::Usage { input: 49, output: 5, cache_read: 1408, cache_write: 0 });
+        chat.session_id = Some("chat-b".into());
+        provider.stream(&chat, &|_| {}).await.unwrap();
+        HttpProvider::new(WireFormat::OpenaiResponses, &address, "test").unwrap().stream(&chat, &|_| {}).await.unwrap();
+        chat.session_id = None;
+        provider.stream(&chat, &|_| {}).await.unwrap();
+
+        let calls = seen.lock().unwrap();
+        for (call, expected) in calls.iter().zip([Some("chat-a"), Some("chat-a"), Some("chat-b"), None, None]) {
+            let (headers, body) = call.split_once("\r\n\r\n").unwrap();
+            assert_eq!(headers.lines().find_map(|line| line.strip_prefix("session-id: ")), expected);
+            assert_eq!(serde_json::from_str::<Value>(body).unwrap()["prompt_cache_key"].as_str(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn plan_reauthenticates_once_and_streams_local_tools() {
+        let (address, seen) = serve(vec![json_reply("401 Unauthorized","{}"), sse(concat!(
+            "data: {\"type\":\"response.output_item.added\",\"item\":{\"type\":\"function_call\",\"id\":\"fc\",\"call_id\":\"c1\",\"namespace\":\"wackcode\",\"name\":\"read\"}}\n\n",
+            "data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"call_id\":\"c1\",\"namespace\":\"wackcode\",\"name\":\"read\",\"arguments\":\"{}\"}}\n\n",
+            "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":14,\"output_tokens\":3}}}\n\n"
+        ))]).await;
+        let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+        assert_eq!(provider.base_url(), CHATGPT_API);
+        provider.base_url = address;
+        let chat = Request { session_id: Some("chat-1".into()), ..request() };
+        let response = provider.stream(&chat, &|_| {}).await.unwrap();
+        assert_eq!(response.stop, StopReason::ToolUse);
+        assert_eq!(response.usage.unwrap().output, 3);
+        let calls = seen.lock().unwrap();
+        assert_eq!(calls.len(), 2);
+        assert!(calls[0].contains("Bearer first-token"));
+        assert!(calls[1].contains("Bearer renewed-token"));
+        assert!(calls.iter().all(|call| call.contains("\r\nsession-id: chat-1\r\n")));
+    }
+
+    #[tokio::test]
+    async fn plan_recovers_from_a_rejected_developer_message_once() {
+        let rejection = json_reply("400 Bad Request", r#"{"error":{"type":"invalid_request_error","param":"input[0].role"}}"#);
+        let completed = sse(concat!(
+            "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",",
+            "\"output\":[{\"type\":\"message\",\"content\":[{\"text\":\"Hello!\"}]}]}}\n\n"
+        ));
+        let (address, seen) = serve(vec![rejection.clone(), completed, rejection.clone(), rejection]).await;
+        let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+        provider.base_url = address;
+        let greeting = Request {
+            model: "gpt-6.2-sol".into(),
+            system: vec![crate::SystemPart { text: "guide".into() }],
+            messages: vec![Message::user("Hello")],
+            session_id: Some("chat-1".into()),
+            ..request()
+        };
+        let reply = provider.stream(&greeting, &|_| {}).await.unwrap();
+        assert_eq!(reply.message.text(), "Hello!");
+        let problem = provider.stream(&greeting, &|_| {}).await.unwrap_err();
+        assert_eq!(problem.kind, ErrorKind::Invalid);
+        let calls = seen.lock().unwrap();
+        assert_eq!(calls.len(), 4);
+        assert!(calls.iter().all(|call| call.contains("\r\nsession-id: chat-1\r\n")));
+        let sent = |index: usize| serde_json::from_str::<Value>(calls[index].split_once("\r\n\r\n").unwrap().1).unwrap();
+        let mut first = sent(0);
+        assert_eq!(first["input"][0], serde_json::json!({"role":"developer","content":"guide"}));
+        assert_eq!(first["input"][1]["content"][0]["text"], "Hello");
+        first["input"].as_array_mut().unwrap().remove(0);
+        first["instructions"] = Value::from("guide");
+        assert_eq!(sent(1), first);
+    }
+
+    #[tokio::test]
+    async fn plan_limits_and_incomplete_streams_never_succeed_or_auto_retry() {
+        for reply in [
+            json_reply("400 Bad Request", r#"{"error":{"type":"invalid_request_error","param":"model"}}"#),
+            json_reply(
+                "429 Too Many Requests",
+                r#"{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"first-token"}}"#,
+            ),
+            sse(
+                "data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}}\n\n",
+            ),
+            sse("data: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\"}}\n\n"),
+        ] {
+            let (address, seen) = serve(vec![reply]).await;
+            let mut provider = HttpProvider::chatgpt(Arc::new(Session));
+            provider.base_url = address;
+            let mut request = request();
+            request.system.push(crate::SystemPart { text: "guide".into() });
+            let problem = provider.stream(&request, &|_| {}).await.unwrap_err();
+            assert!(!problem.retryable());
+            assert!(problem.message == CHATGPT_LIMIT || problem.message.contains("incomplete") || problem.message.contains("selected model"));
+            assert_eq!(seen.lock().unwrap().len(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn retries_a_rate_limit_then_streams_the_reply() {
+        let limited = "HTTP/1.1 429 Too Many Requests\r\nretry-after: 0\r\ncontent-length: 43\r\nconnection: close\r\n\r\n{\"error\":{\"message\":\"Slow down, sk-secret\"}}".to_string();
+        let (address, seen) = serve(vec![limited, sse(CHAT_REPLY)]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
+        let collected = testing::Collected::default();
+        let notices = AtomicUsize::new(0);
+        let reasons = std::sync::Mutex::new(Vec::new());
+        let response = stream_with_retry(&provider, &request(), &|delta| collected.push(delta), &|notice| {
+            notices.fetch_add(1, Ordering::Relaxed);
+            reasons.lock().unwrap().push(notice.reason);
+        })
+        .await
+        .unwrap();
+        assert_eq!(response.stop, StopReason::EndTurn);
+        assert_eq!(collected.text(), "Hello");
+        assert_eq!(notices.load(Ordering::Relaxed), 1);
+        assert!(!reasons.lock().unwrap()[0].contains("sk-secret"), "the key must never reach an error message");
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 2);
+        assert!(seen[0].starts_with("POST /chat/completions "));
+        assert!(seen[0].to_ascii_lowercase().contains("authorization: bearer sk-secret"));
+    }
+
+    #[tokio::test]
+    async fn empty_api_key_omits_auth_header_on_stream_for_all_formats() {
+        let (address, seen) = serve(vec![
+            sse(CHAT_REPLY),
+            sse("data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n"),
+            sse(GOOGLE_REPLY),
+            sse(MISTRAL_REPLY),
+        ])
+        .await;
+        HttpProvider::new(WireFormat::OpenaiChat, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+        HttpProvider::new(WireFormat::AnthropicMessages, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+        HttpProvider::new(WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+        HttpProvider::new(WireFormat::MistralConversations, &address, "").unwrap().stream(&request(), &|_| {}).await.unwrap();
+
+        let seen = seen.lock().unwrap();
+        let chat_sent = seen[0].to_ascii_lowercase();
+        assert!(!chat_sent.contains("authorization:"), "empty key must never send Authorization: Bearer");
+
+        let ant_sent = seen[1].to_ascii_lowercase();
+        assert!(!ant_sent.contains("x-api-key:"), "empty key must never send x-api-key");
+        assert!(ant_sent.contains("anthropic-version: 2023-06-01"), "proxy keeps anthropic-version even without key");
+
+        let goog_sent = seen[2].to_ascii_lowercase();
+        assert!(!goog_sent.contains("x-goog-api-key:"), "empty key must never send x-goog-api-key");
+        assert!(goog_sent.starts_with("post /v1beta/models/m:streamgeneratecontent?alt=sse "));
+
+        let mis_sent = seen[3].to_ascii_lowercase();
+        assert!(!mis_sent.contains("authorization:"));
+        assert!(mis_sent.starts_with("post /v1/chat/completions "));
+    }
+
+    #[tokio::test]
+    async fn anthropic_requests_carry_the_key_and_compat_version_on_proxies() {
+        let reply = sse("data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n");
+        let (address, seen) = serve(vec![reply]).await;
+        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "key").unwrap();
+        assert!(!provider.native_tool_search());
+        provider.stream(&request(), &|_| {}).await.unwrap();
+        let sent = seen.lock().unwrap()[0].to_ascii_lowercase();
+        assert!(sent.starts_with("post /v1/messages "));
+        assert!(sent.contains("x-api-key: key"));
+        assert!(sent.contains("anthropic-version: 2023-06-01"));
+    }
+
+    #[tokio::test]
+    async fn google_and_mistral_stream_end_to_end() {
+        let (address, seen) = serve(vec![sse(GOOGLE_REPLY), sse(MISTRAL_REPLY)]).await;
+
+        let google = HttpProvider::new(WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "g-key").unwrap();
+        let res = google.stream(&Request { model: "gemini-3-pro".into(), ..request() }, &|_| {}).await.unwrap();
+        assert_eq!(res.message.text(), "Hi from Gemini");
+        assert_eq!(res.usage, Some(crate::Usage { input: 10, output: 5, cache_read: 0, cache_write: 0 }));
+
+        let mistral = HttpProvider::new(WireFormat::MistralConversations, &address, "m-key").unwrap();
+        let res = mistral.stream(&Request { model: "mistral-large-4".into(), ..request() }, &|_| {}).await.unwrap();
+        assert_eq!(res.message.text(), "Bonjour");
+
+        let seen = seen.lock().unwrap();
+        let g = seen[0].to_ascii_lowercase();
+        assert!(g.starts_with("post /v1beta/models/gemini-3-pro:streamgeneratecontent?alt=sse "));
+        assert!(g.contains("x-goog-api-key: g-key"));
+        assert!(!g.contains("authorization:"));
+
+        let m = seen[1].to_ascii_lowercase();
+        assert!(m.starts_with("post /v1/chat/completions "));
+        assert!(m.contains("authorization: bearer m-key"));
+    }
+
+    #[tokio::test]
+    async fn an_overflow_is_not_retried() {
+        let overflow = "HTTP/1.1 400 Bad Request\r\ncontent-length: 48\r\nconnection: close\r\n\r\n{\"error\":{\"message\":\"prompt is too long: 1 > 0\"}}".to_string();
+        let (address, seen) = serve(vec![overflow]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiResponses, &address, "key").unwrap();
+        let error = stream_with_retry(&provider, &request(), &|_| {}, &|_| {}).await.unwrap_err();
+        assert_eq!(error.kind, ErrorKind::ContextOverflow);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_insufficient_quota_429_is_not_retried() {
+        let body = r#"{"error":{"message":"Out of credits.","type":"insufficient_quota","code":"insufficient_quota"}}"#;
+        let reply = format!(
+            "HTTP/1.1 429 Too Many Requests\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let (address, seen) = serve(vec![reply]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "key").unwrap();
+        let error = stream_with_retry(&provider, &request(), &|_| {}, &|_| {}).await.unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Invalid);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_redirect_to_another_host_is_not_followed() {
+        let (elsewhere, reached) = serve(vec![sse(CHAT_REPLY)]).await;
+        let redirect = format!(
+            "HTTP/1.1 307 Temporary Redirect\r\nlocation: {elsewhere}/v1/messages\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+        );
+        let (address, _) = serve(vec![redirect]).await;
+        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "sk-secret").unwrap();
+        let error = provider.stream(&request(), &|_| {}).await.unwrap_err();
+        assert!(error.message.contains("redirected the request to 127.0.0.1"), "{}", error.message);
+        assert!(reached.lock().unwrap().is_empty(), "the key must not follow a redirect to another origin");
+    }
+
+    #[tokio::test]
+    async fn a_redirect_within_the_origin_is_followed() {
+        let redirect = "HTTP/1.1 307 Temporary Redirect\r\nlocation: /v2/chat/completions\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_string();
+        let (address, seen) = serve(vec![redirect, sse(CHAT_REPLY)]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
+        provider.stream(&request(), &|_| {}).await.unwrap();
+        let seen = seen.lock().unwrap();
+        assert!(seen[1].starts_with("POST /v2/chat/completions "));
+        assert!(seen[1].to_ascii_lowercase().contains("authorization: bearer sk-secret"));
+    }
+
+    fn json_reply(status: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    #[test]
+    fn the_model_list_sits_beside_the_requests() {
+        let at = |format, base| HttpProvider::new(format, base, "k").unwrap().models_url();
+        assert_eq!(at(WireFormat::OpenaiChat, "https://openrouter.ai/api/v1/"), "https://openrouter.ai/api/v1/models");
+        assert_eq!(at(WireFormat::OpenaiResponses, "https://api.openai.com/v1"), "https://api.openai.com/v1/models");
+        assert_eq!(at(WireFormat::AnthropicMessages, "https://api.anthropic.com"), "https://api.anthropic.com/v1/models");
+        assert_eq!(at(WireFormat::AnthropicMessages, "https://proxy.example/v1"), "https://proxy.example/v1/models");
+        assert_eq!(at(WireFormat::GoogleGenerativeAi, "https://generativelanguage.googleapis.com/v1beta"), "https://generativelanguage.googleapis.com/v1beta/models");
+        assert_eq!(at(WireFormat::MistralConversations, "https://api.mistral.ai"), "https://api.mistral.ai/v1/models");
+        assert_eq!(at(WireFormat::MistralConversations, "https://api.mistral.ai/v1"), "https://api.mistral.ai/v1/models");
+    }
+
+    #[test]
+    fn model_ids_come_from_every_common_shape() {
+        assert_eq!(model_ids(&serde_json::json!({"data": [{"id": "a"}, {"id": " "}, {"name": "b"}]})), ["a", "b"]);
+        assert_eq!(model_ids(&serde_json::json!({"models": [{"name": "models/gemini-3-pro"}, "c"]})), ["gemini-3-pro", "c"]);
+        assert_eq!(model_ids(&serde_json::json!(["x", {"id": "y"}, 3])), ["x", "y"]);
+        assert!(model_ids(&serde_json::json!({"object": "list"})).is_empty());
+    }
+
+    #[tokio::test]
+    async fn lists_models_with_the_bearer_key_in_the_servers_order() {
+        let (address, seen) = serve(vec![json_reply("200 OK", r#"{"data":[{"id":"zeta"},{"id":"alpha"},{"id":"zeta"}]}"#)]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &format!("{address}/v1"), "sk-secret").unwrap();
+        assert_eq!(provider.list_models().await.unwrap(), ["zeta", "alpha"]);
+        let sent = seen.lock().unwrap()[0].to_ascii_lowercase();
+        assert!(sent.starts_with("get /v1/models "));
+        assert!(sent.contains("authorization: bearer sk-secret"));
+    }
+
+    #[tokio::test]
+    async fn google_lists_models_page_by_page_with_google_key_header() {
+        let (address, seen) = serve(vec![
+            json_reply("200 OK", r#"{"models":[{"name":"models/gemini-3-pro"}],"nextPageToken":"tok1"}"#),
+            json_reply("200 OK", r#"{"models":[{"name":"models/gemini-4-argon"}]}"#),
+        ])
+        .await;
+        let provider = HttpProvider::new(WireFormat::GoogleGenerativeAi, &format!("{address}/v1beta"), "g-secret").unwrap();
+        assert_eq!(provider.list_models().await.unwrap(), ["gemini-3-pro", "gemini-4-argon"]);
+        let seen = seen.lock().unwrap();
+        assert!(seen[0].starts_with("GET /v1beta/models "));
+        assert!(seen[1].starts_with("GET /v1beta/models?pageToken=tok1 "));
+        let first = seen[0].to_ascii_lowercase();
+        assert!(first.contains("x-goog-api-key: g-secret"));
+        assert!(!first.contains("authorization:"));
+    }
+
+    #[tokio::test]
+    async fn anthropic_lists_page_by_page_with_its_own_headers() {
+        let (address, seen) = serve(vec![
+            json_reply("200 OK", r#"{"data":[{"id":"claude-a"}],"has_more":true,"last_id":"claude-a"}"#),
+            json_reply("200 OK", r#"{"data":[{"id":"claude-b"}],"has_more":false,"last_id":"claude-b"}"#),
+        ])
+        .await;
+        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "key").unwrap();
+        assert_eq!(provider.list_models().await.unwrap(), ["claude-a", "claude-b"]);
+        let seen = seen.lock().unwrap();
+        assert!(seen[0].starts_with("GET /v1/models?limit=1000 "));
+        assert!(seen[1].starts_with("GET /v1/models?limit=1000&after_id=claude-a "));
+        let sent = seen[0].to_ascii_lowercase();
+        assert!(sent.contains("x-api-key: key") && sent.contains("anthropic-version: "));
+        assert!(!sent.contains("authorization:"));
+    }
+
+    #[tokio::test]
+    async fn a_refused_key_is_said_plainly_and_never_echoed() {
+        let (address, _) = serve(vec![json_reply("401 Unauthorized", r#"{"error":{"message":"Bad key sk-secret"}}"#)]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "sk-secret").unwrap();
+        let error = provider.list_models().await.unwrap_err();
+        assert!(error.starts_with("127.0.0.1 did not accept the API key (401)"), "{error}");
+        assert!(!error.contains("sk-secret"));
+    }
+
+    #[tokio::test]
+    async fn a_server_without_a_list_or_without_models_says_so() {
+        let (address, _) = serve(vec![json_reply("404 Not Found", "{}"), json_reply("200 OK", r#"{"data":[]}"#)]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "").unwrap();
+        assert_eq!(provider.list_models().await.unwrap_err(), "127.0.0.1 has no model list at /models. Add the models by hand.");
+        assert_eq!(provider.list_models().await.unwrap_err(), "127.0.0.1 listed no models. Add them by hand.");
+    }
+
+    #[tokio::test]
+    async fn without_a_key_no_credential_is_sent() {
+        let (address, seen) = serve(vec![json_reply("200 OK", r#"{"data":[{"id":"local"}]}"#)]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "").unwrap();
+        assert_eq!(provider.list_models().await.unwrap(), ["local"]);
+        assert!(!seen.lock().unwrap()[0].to_ascii_lowercase().contains("authorization:"));
+    }
+
+    #[tokio::test]
+    async fn a_model_list_never_follows_a_redirect_to_another_host() {
+        let (elsewhere, reached) = serve(vec![json_reply("200 OK", r#"{"data":[{"id":"x"}]}"#)]).await;
+        let redirect = format!("HTTP/1.1 302 Found\r\nlocation: {elsewhere}/models\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+        let (address, _) = serve(vec![redirect]).await;
+        let provider = HttpProvider::new(WireFormat::AnthropicMessages, &address, "sk-secret").unwrap();
+        let error = provider.list_models().await.unwrap_err();
+        assert!(error.contains("redirected the request to 127.0.0.1"), "{error}");
+        assert!(reached.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn parses_retry_after_ms_fractional_seconds_and_http_dates() {
+        let now = parse_http_date("Wed, 21 Oct 2026 07:28:00 GMT").unwrap();
+
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("retry-after-ms", "1250".parse().unwrap());
+        headers.insert("retry-after", "99".parse().unwrap());
+        assert_eq!(parse_retry_after(&headers, now), Some(Duration::from_millis(1250)));
+
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("retry-after", "1.5".parse().unwrap());
+        assert_eq!(parse_retry_after(&headers, now), Some(Duration::from_millis(1500)));
+
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("retry-after", "Wed, 21 Oct 2026 07:28:15 GMT".parse().unwrap());
+        assert_eq!(parse_retry_after(&headers, now), Some(Duration::from_secs(15)));
+
+        // Past HTTP-date clamps to zero rather than failing.
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("retry-after", "Wed, 21 Oct 2026 07:27:00 GMT".parse().unwrap());
+        assert_eq!(parse_retry_after(&headers, now), Some(Duration::ZERO));
+
+        // RFC 850 and asctime formats parse too.
+        assert_eq!(parse_http_date("Wednesday, 21-Oct-26 07:28:00 GMT"), Some(now));
+        assert_eq!(parse_http_date("Wed Oct 21 07:28:00 2026"), Some(now));
+    }
+
+    #[test]
+    fn error_detail_reads_google_array_wrapped_errors() {
+        let body = r#"[{"error":{"code":400,"message":"Function call is missing a thought_signature","status":"INVALID_ARGUMENT"}}]"#;
+        assert_eq!(error_detail(body), "Function call is missing a thought_signature");
+    }
+
+    #[test]
+    fn native_tool_search_is_only_for_anthropics_own_host() {
+        let own = HttpProvider::new(WireFormat::AnthropicMessages, "https://api.anthropic.com/", "k").unwrap();
+        assert!(own.native_tool_search());
+        assert_eq!(own.url("claude-opus-5-5").unwrap(), "https://api.anthropic.com/v1/messages");
+        let proxy = HttpProvider::new(WireFormat::AnthropicMessages, "https://proxy.example/v1", "k").unwrap();
+        assert!(!proxy.native_tool_search());
+        assert_eq!(proxy.url("claude-opus-5-5").unwrap(), "https://proxy.example/v1/messages");
+    }
+
+    #[tokio::test]
+    async fn retries_in_stream_numeric_gateway_timeout_and_wakes_immediately() {
+        let timeout_sse = sse("data: {\"error\":{\"code\":504,\"message\":\"Gateway timeout\"}}\n\n");
+        let (address, seen) = serve(vec![timeout_sse, sse(CHAT_REPLY)]).await;
+        let provider = HttpProvider::new(WireFormat::OpenaiChat, &address, "key").unwrap();
+        let collected = testing::Collected::default();
+        let wake = std::sync::Arc::new(tokio::sync::Notify::new());
+        let wake_on_notice = wake.clone();
+        let notices = std::sync::Mutex::new(Vec::new());
+        let response = crate::stream_with_retry_opts(
+            &provider,
+            &request(),
+            &|delta| collected.push(delta),
+            &|notice| {
+                notices.lock().unwrap().push(notice);
+                wake_on_notice.notify_one();
+            },
+            crate::MAX_ATTEMPTS,
+            Some(wake.as_ref()),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.stop, StopReason::EndTurn);
+        assert_eq!(collected.text(), "Hello");
+        let notices = notices.lock().unwrap();
+        assert_eq!(notices.len(), 1);
+        assert_eq!(notices[0].attempt, 2);
+        assert_eq!(notices[0].max_attempts, crate::MAX_ATTEMPTS);
+        assert_eq!(notices[0].reason, "Gateway timeout");
+        assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+}

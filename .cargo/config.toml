@@ -1,0 +1,4 @@
+[alias]
+# Regenerate the model catalogue built into wackcore-catalog from models.dev: `cargo catalog`, or
+# `cargo catalog --input catalog.json` for a feed downloaded earlier.
+catalog = "run -q -p wackcore-catalog --example update --"
