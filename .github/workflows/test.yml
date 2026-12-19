@@ -40,7 +40,7 @@ jobs:
       - name: Check each part alone
         shell: bash
         run: |
-          for part in "" catalog providers agent; do
+          for part in "" catalog providers agent logos; do
             cargo check -p wackcore --no-default-features --features "$part" --locked
           done
           cargo check -p wackcore-catalog --no-default-features --locked

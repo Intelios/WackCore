@@ -6,6 +6,7 @@ members = [
     "crates/wackcore-agent",
     "crates/wackcore-catalog",
     "crates/wackcore-identity",
+    "crates/wackcore-logos",
     "crates/wackcore-providers",
     "examples/lab",
 ]
@@ -24,6 +25,7 @@ wackcore = { path = "crates/wackcore" }
 wackcore-agent = { path = "crates/wackcore-agent" }
 wackcore-catalog = { path = "crates/wackcore-catalog" }
 wackcore-identity = { path = "crates/wackcore-identity" }
+wackcore-logos = { path = "crates/wackcore-logos" }
 wackcore-providers = { path = "crates/wackcore-providers" }
 
 async-trait = "0.1"
