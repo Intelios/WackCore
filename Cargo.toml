@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+# Listed by hand: `crates/wackcore-usage` is a placeholder until pricing work starts.
+members = ["crates/wackcore", "crates/wackcore-agent", "crates/wackcore-catalog", "crates/wackcore-providers"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Intelios/WackCore"
+# Nothing goes to crates.io by accident. Publishing is its own decision.
+publish = false
+
+[workspace.dependencies]
+wackcore = { path = "crates/wackcore" }
+wackcore-agent = { path = "crates/wackcore-agent" }
+wackcore-catalog = { path = "crates/wackcore-catalog" }
+wackcore-providers = { path = "crates/wackcore-providers" }
+
+async-trait = "0.1"
+futures = "0.3"
+# TLS trusts the system's certificate store rather than a bundled list, so certificates the user
+# has installed are honoured.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "json"] }
+serde = { version = "1", features = ["derive"] }
+# `preserve_order` is part of how requests look on the wire: fields are sent in the order the code
+# writes them, whichever app links this, instead of sorted by name unless something else in the
+# app's build happens to turn the feature on.
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["full"] }
+url = "2"
