@@ -30,6 +30,10 @@ pub const TRANSCRIPT_USER_CHARS: usize = 12_000;
 /// The most a summary is asked to run to, and the share of a small window it may take.
 const SUMMARY_TOKENS: u32 = 8_000;
 const SUMMARY_WINDOW_SHARE: u64 = 5;
+/// Room on top of the summary for a model that thinks before it writes, which counts against the
+/// same limit: up to this much, and no more than this share of a small window.
+const THINKING_TOKENS: u32 = 4_000;
+const THINKING_WINDOW_SHARE: u64 = 8;
 /// Bounds on the conversation text a summariser is sent, in characters.
 const TRANSCRIPT_MIN_CHARS: usize = 4_000;
 const TRANSCRIPT_MAX_CHARS: usize = 400_000;
@@ -218,6 +222,7 @@ pub struct Compactor {
     pub system: String,
     /// How much recent conversation stays word for word.
     pub keep_tokens: u64,
+    /// The length the model is asked to stay within. The request allows more, for thinking.
     pub max_summary_tokens: u32,
     /// `None` sends no reasoning settings.
     pub effort: Option<Effort>,
@@ -233,8 +238,11 @@ pub struct Compacted {
     pub summary: String,
     /// Messages from this index on were not summarised, and still belong in the conversation.
     pub kept_from: usize,
-    /// What writing the summary used.
+    /// What writing the summary used, a second try included.
     pub usage: Option<Usage>,
+    /// The model ran out of room twice, so the end of the summary is missing. Better than a
+    /// conversation that can't go on, but worth telling someone about.
+    pub cut_off: bool,
 }
 
 impl Compactor {
@@ -282,24 +290,45 @@ impl Compactor {
         let mut budget = usize::try_from(self.context_window.saturating_mul(2))
             .unwrap_or(usize::MAX)
             .clamp(TRANSCRIPT_MIN_CHARS, TRANSCRIPT_MAX_CHARS);
+        let mid_turn = is_mid_turn_cut(messages, cut);
+        let (mut usage, mut more_room) = (None::<Usage>, false);
         let reply = loop {
-            let request = self.request(previous, &messages[..cut], budget, is_mid_turn_cut(messages, cut));
+            let mut request = self.request(previous, &messages[..cut], budget, mid_turn);
+            if more_room {
+                request.max_output_tokens = request.max_output_tokens.map(|most| most.saturating_mul(2));
+            }
             match stream_with_retry(provider, &request, &|_| {}, retrying).await {
                 Err(error) if error.kind == ErrorKind::ContextOverflow && budget > TRANSCRIPT_MIN_CHARS => {
                     budget = (budget / 2).max(TRANSCRIPT_MIN_CHARS);
                 }
-                result => break result?,
+                Err(error) => return Err(error),
+                Ok(reply) => {
+                    if let Some(used) = reply.usage {
+                        *usage.get_or_insert_default() += used;
+                    }
+                    // What is missing from a summary is gone for good, so it is worth asking twice.
+                    if reply.stop == StopReason::MaxTokens && !more_room {
+                        more_room = true;
+                        continue;
+                    }
+                    break reply;
+                }
             }
         };
         let summary = reply.message.text().trim().to_string();
+        let cut_off = reply.stop == StopReason::MaxTokens;
         // Either would quietly replace the conversation with nothing, or with an apology.
         if reply.stop == StopReason::Refusal {
             return Err(LlmError::new(ErrorKind::Invalid, "The model declined to summarise the conversation."));
         }
         if summary.is_empty() {
-            return Err(LlmError::new(ErrorKind::Invalid, "The model returned an empty summary."));
+            return Err(LlmError::new(ErrorKind::Invalid, if cut_off {
+                "The model ran out of room before it wrote a summary."
+            } else {
+                "The model returned an empty summary."
+            }));
         }
-        Ok(Some(Compacted { summary, kept_from: cut, usage: reply.usage }))
+        Ok(Some(Compacted { summary, kept_from: cut, usage, cut_off }))
     }
 
     /// The request that asks for a summary of `messages`, for an app that sends it itself.
@@ -312,16 +341,19 @@ impl Compactor {
                 "<previous-summary>\n{previous}\n</previous-summary>\n\nThe previous summary covers everything before the conversation above. Update it with what happened since: keep what still holds and drop what no longer matters.\n\n"
             ));
         }
+        // A limit the model isn't told about is one it runs into mid-sentence.
+        text.push_str(&format!("The summary has to fit in {} words.\n\n", (self.max_summary_tokens / 2).max(1)));
         text.push_str(self.instructions.trim());
         if mid_turn {
             text.push_str(&format!("\n\n{SPLIT_TURN_NOTE}"));
         }
+        let thinking = u32::try_from(self.context_window / THINKING_WINDOW_SHARE).unwrap_or(u32::MAX).min(THINKING_TOKENS);
         Request {
             model: self.model.clone(),
             system: vec![SystemPart { text: self.system.clone() }],
             messages: vec![Message::user(text)],
             tools: Vec::new(),
-            max_output_tokens: Some(self.max_summary_tokens),
+            max_output_tokens: Some(self.max_summary_tokens.saturating_add(thinking)),
             output_limit: None,
             effort: self.effort,
             session_id: None,
@@ -503,7 +535,8 @@ mod tests {
         assert!(text.contains("<previous-summary>\nThey met.\n</previous-summary>"));
         assert!(text.ends_with("Keep every promise."));
         assert!(!format!("{:?}", sent.system).contains("coding"));
-        assert_eq!((sent.tools.len(), sent.effort, sent.max_output_tokens), (0, None, Some(2_000)));
+        assert!(text.contains("has to fit in 1000 words"));
+        assert_eq!((sent.tools.len(), sent.effort, sent.max_output_tokens), (0, None, Some(3_250)), "room to think as well");
     }
 
     #[tokio::test]
@@ -518,6 +551,29 @@ mod tests {
         refusal.stop = StopReason::Refusal;
         let refused = ScriptedProvider::new([Step::Reply(refusal)]);
         assert!(compactor.compact(&refused, None, &story(8), &|_| {}).await.unwrap_err().message.contains("declined"));
+    }
+
+    /// Claude Haiku 5.5 did this on OpenRouter: thinking took the whole limit and left no summary.
+    #[tokio::test]
+    async fn a_summary_that_runs_out_of_room_gets_more_once() {
+        let compactor = Compactor::new("m", 10_000, "Summarise.");
+        let cut = |text: &str| {
+            let Step::Reply(mut reply) = say(text) else { unreachable!() };
+            reply.stop = StopReason::MaxTokens;
+            Step::Reply(reply)
+        };
+        let provider = ScriptedProvider::new([cut(""), say("She owes 37 silver.")]);
+        let done = compactor.compact(&provider, None, &story(8), &|_| {}).await.unwrap().unwrap();
+        assert_eq!((done.summary.as_str(), done.cut_off), ("She owes 37 silver.", false));
+        assert_eq!(done.usage.map(|usage| (usage.input, usage.output)), Some((200, 20)), "both tries are counted");
+        let room: Vec<_> = provider.requests().iter().map(|request| request.max_output_tokens).collect();
+        assert_eq!(room, [Some(3_250), Some(6_500)]);
+
+        let twice = ScriptedProvider::new([cut("She owes"), cut("She owes 37")]);
+        let done = compactor.compact(&twice, None, &story(8), &|_| {}).await.unwrap().unwrap();
+        assert_eq!((done.summary.as_str(), done.cut_off), ("She owes 37", true));
+        let never = ScriptedProvider::new([cut(""), cut("")]);
+        assert!(compactor.compact(&never, None, &story(8), &|_| {}).await.unwrap_err().message.contains("ran out of room"));
     }
 
     #[tokio::test]

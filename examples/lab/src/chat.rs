@@ -46,7 +46,7 @@ pub async fn run(lab: &Lab) -> Outcome {
         {
             messages.drain(..done.kept_from);
             summary = Some(done.summary);
-            println!("[compacted]");
+            println!("{}", if done.cut_off { "[compacted, but the end of the summary is missing]" } else { "[compacted]" });
         }
         let request = chat.clone().messages(summary.as_deref().map(summary_message)).messages(messages.iter().cloned());
         match stream_with_retry(&lab.provider, &request, &show, &retrying).await {

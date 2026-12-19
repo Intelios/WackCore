@@ -37,7 +37,7 @@ wackcore = { git = "https://github.com/Intelios/WackCore", rev = "…" }
 - **A model catalogue** from [models.dev](https://models.dev/), built in so it works offline and refreshed when the app asks.
 - **Compaction** for conversations that outgrow a model, summarised by whatever instructions the app gives.
 
-**Not yet:** prices and cost, sampling settings, system messages inside a conversation, cache points the app places itself, several replies at once, and models without tool support in the catalogue.
+**Not yet:** switching reasoning off on models that do it by default (off only leaves the setting out), prices and cost, sampling settings, system messages inside a conversation, cache points the app places itself, several replies at once, and models without tool support in the catalogue.
 
 ## Why build it?
 

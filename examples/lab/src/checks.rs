@@ -5,6 +5,7 @@ use serde_json::json;
 use wackcore::{
     Block, Message, Request, Response, StopReason, ToolDef, Usage,
     agent::{Compactor, compaction::{context_tokens, summary_message}},
+    catalog,
     effort as effort_for, stream_with_retry,
 };
 
@@ -100,6 +101,7 @@ pub async fn effort(lab: &Lab) -> Outcome {
         println!("  the catalogue lists no levels for it, so only the default is tried");
     }
     let mut refused = Vec::new();
+    let mut off_still_reasons = false;
     for level in std::iter::once(None).chain(levels.into_iter().map(Some)) {
         let name = level.map_or("default".to_string(), |level| format!("{level:?}").to_lowercase());
         let request = lab.request().effort(level.and_then(effort_for)).message(Message::user("A bat and a ball cost 1.10 together. The bat costs 1 more than the ball. What does the ball cost?"));
@@ -107,6 +109,7 @@ pub async fn effort(lab: &Lab) -> Outcome {
             Ok(reply) => {
                 let thought: usize = reply.message.content.iter().map(|block| if let Block::Thinking { text, .. } = block { text.len() } else { 0 }).sum();
                 println!("  {name:<8} {} — showed {thought} characters of reasoning", counts(reply.usage));
+                off_still_reasons |= level == Some(catalog::Level::Off) && thought > 0;
             }
             Err(error) => {
                 println!("  {name:<8} refused: {error}");
@@ -118,6 +121,9 @@ pub async fn effort(lab: &Lab) -> Outcome {
         return Err(format!("Refused: {}.", refused.join(", ")));
     }
     println!("  ✓ every level was accepted");
+    if off_still_reasons {
+        println!("  ! it reasons even when off: off only leaves the setting out, and this model reasons by default");
+    }
     Ok(())
 }
 
@@ -150,6 +156,9 @@ pub async fn compact(lab: &Lab) -> Outcome {
             && let Some(done) = compactor.compact(&lab.provider, summary.as_deref(), &messages, &retrying).await.map_err(said)?
         {
             compactions += 1;
+            if done.cut_off {
+                return Err("The summary was cut off before its end.".into());
+            }
             println!("  at {used} tokens, {} of {} messages became: {}", done.kept_from, messages.len(), done.summary.replace('\n', " "));
             messages.drain(..done.kept_from);
             summary = Some(done.summary);
