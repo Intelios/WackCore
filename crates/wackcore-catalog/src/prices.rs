@@ -178,7 +178,7 @@ impl Prices {
                 continue;
             }
             // Two lists that both kept history: this one may know when the old price ended.
-            if new.was.last().is_some_and(|was| was.price == old.now) {
+            if new.was.iter().any(|was| was.price == old.now) {
                 continue;
             }
             let settled = old.since().is_none_or(|since| self.captured.saturating_sub(since) >= SETTLES_AFTER_MS);
