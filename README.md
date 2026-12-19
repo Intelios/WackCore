@@ -36,6 +36,7 @@ wackcore = { git = "https://github.com/Intelios/WackCore", rev = "…" }
 - **Retries** for rate limits, busy servers and dropped connections, honouring the wait a provider asks for.
 - **A model catalogue** from [models.dev](https://models.dev/), built in so it works offline and refreshed when the app asks.
 - **List prices** from the same feed, under the names models go by, long-prompt prices included. Earlier prices are kept with the date they ended, so a price change never rewrites what past calls cost.
+- **Logos** for models and their makers as SVG, and which one a model wears, worked out from its name.
 - **Compaction** for conversations that outgrow a model, summarised by whatever instructions the app gives.
 
 **Not yet:** switching reasoning off on models that do it by default (off only leaves the setting out), working out what a reply cost, sampling settings, system messages inside a conversation, cache points the app places itself, several replies at once, and models without tool support in the catalogue.
@@ -70,6 +71,7 @@ Ordinary catalogue additions should work without an app release. A new API forma
 | `crates/wackcore-providers/` | Provider APIs, streaming, reasoning, caching, tool calls and retries. |
 | `crates/wackcore-catalog/` | What is known about each model, and what it costs. |
 | `crates/wackcore-agent/` | Compaction. The loop that runs an app's tools stays with the app. |
+| `crates/wackcore-logos/` | A logo for each model's maker, and the rules that match a name to one. |
 | `crates/wackcore-identity/` | Which app is asking, for the requests and errors that name it. |
 | `crates/wackcore-usage/` | Empty. Token accounting and costs, once two apps need the same. |
 | `examples/lab/` | A small command line app that tries all of it against a real provider. |
@@ -91,6 +93,19 @@ let opus = forms("anthropic/claude-opus-5.5-high").iter().find_map(|name| list.g
 
 A price is what the model's maker charges on its own API. A maker that sells none gets the price most hosts agree on, and where they don't agree the model has no price. To keep a list fresh, an app fetches [the feed](https://models.dev/catalog.json), calls `prices::import`, then `carry` with the list it had, which is what keeps earlier prices. models.dev only has today's, so a change is dated when it was noticed, and one within 14 days of a release counts as a correction.
 
+## Logos
+
+```rust
+use wackcore::logos::{Ground, for_model};
+
+// However a tool wrote the name down. `None` when the name says nothing about its maker.
+if let Some(brand) = for_model("anthropic/claude-opus-5.5-high") {
+    let svg = brand.svg(Ground::Dark); // the whole `<svg>…</svg>`
+}
+```
+
+The library hands over the drawing and the app draws it, so it works with any GUI framework. Logos that are plain black or white (`is_ink`) use `currentColor`, to be drawn in the app's text colour. `cargo run -p wackcore-logos --example sheet` writes a page with all of them.
+
 ## Trying it
 
 ```sh
@@ -103,4 +118,4 @@ cargo lab all                   # caching, tools, reasoning and compaction on a 
 
 ## Licence
 
-MIT or Apache-2.0, whichever you prefer: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE). The model data comes from models.dev under its [MIT licence](crates/wackcore-catalog/data/LICENSE.models.dev), which an app has to ship with the bundled catalogue.
+MIT or Apache-2.0, whichever you prefer: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE). The model data comes from models.dev under its [MIT licence](crates/wackcore-catalog/data/LICENSE.models.dev), which an app has to ship with the bundled catalogue. Most logos are drawn by Lobe Icons, also under an [MIT licence](crates/wackcore-logos/LICENSE.lobe-icons) to ship with them ([where each came from](crates/wackcore-logos/logos/SOURCES.md)). The logos themselves are trademarks of their owners.

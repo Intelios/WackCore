@@ -47,6 +47,8 @@ static MODEL_FAMILY_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Brand::Hunyuan, r"(?i)(?:^|[^a-z0-9])(hunyuan)(?:$|[^a-z])|(?:^|/)(hy\d)|(混元)"),
         rule(Brand::Ernie, r"(?i)(?:^|[^a-z0-9])(ernie|wenxin|cobuddy)(?:$|[^a-z])|(文心)"),
         rule(Brand::Huggingface, r"(?i)(?:^|[^a-z0-9])(smollm|starcoder|zephyr)(?:$|[^a-z])"),
+        rule(Brand::Longcat, r"(?i)(?:^|[^a-z0-9])(longcat)(?:$|[^a-z])"),
+        rule(Brand::Reflection, r"(?i)(?:^|/)(beam)(?:$|:|-\d)"),
     ]
 });
 
@@ -77,6 +79,9 @@ static VENDOR_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Brand::Hunyuan, r"(?i)(?:^|[^a-z0-9])(tencent)(?:$|[^a-z0-9])"),
         rule(Brand::Ernie, r"(?i)(?:^|[^a-z0-9])(baidu)(?:$|[^a-z0-9])"),
         rule(Brand::Huggingface, r"(?i)(?:^|[^a-z0-9])(huggingface|hugging face|huggingfaceh4)(?:$|[^a-z0-9])"),
+        rule(Brand::Longcat, r"(?i)(?:^|[^a-z0-9])(meituan)(?:$|[^a-z0-9])"),
+        // Only as a vendor: Reflection-70B is a fine-tune by someone else.
+        rule(Brand::Reflection, r"(?i)^(reflection)(?:/|$)"),
     ]
 });
 
@@ -255,13 +260,16 @@ mod tests {
             ("seed-2.1-pro", Brand::Doubao),
             ("mai-code-2-flash", Brand::Microsoft),
             ("voxtral-small-latest", Brand::Mistral),
+            ("longcat-2.5-preview-free", Brand::Longcat),
+            ("beam:cloud", Brand::Reflection),
+            ("reflection/beam-1.0-501b-a23b", Brand::Reflection),
             ("swe-2-max", Brand::Cognition),
             ("devin/claude-opus-5-5", Brand::Claude),
             ("zai-glm-5-3", Brand::Glm),
         ] {
             assert_eq!(for_model(name), Some(brand), "{name}");
         }
-        for name in ["ox-alpha", "cat-jam-free", "compactor", "ergonomic-7b", "my-ergo-1", "cogito-ergo", "muse", "bemuse-spark", "seed-data", "first-step-5", "shy4", "mail-code", ""] {
+        for name in ["ox-alpha", "cat-jam-free", "compactor", "ergonomic-7b", "my-ergo-1", "cogito-ergo", "beam-search", "reflection-70b", "muse", "bemuse-spark", "seed-data", "first-step-5", "shy4", "mail-code", ""] {
             assert_eq!(for_model(name), None, "{name}");
         }
     }

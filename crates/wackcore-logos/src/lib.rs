@@ -13,16 +13,21 @@
 //!   box, for the app to draw however it draws SVG. This crate knows no GUI framework.
 //! - **Full colour, except the ink ones.** Marks that are plain black or white in their maker's
 //!   own use ([`Brand::is_ink`]) are drawn in `currentColor`, so they take the app's text colour.
-//!   Kimi and Yi mix a neutral with a colour, and have a version for each [`Ground`].
+//!   Kimi, Yi and LongCat mix a neutral with a colour, and have a version for each [`Ground`].
 //! - **No guesses.** A name that says nothing about its maker gives `None`. What to show then is
 //!   the app's choice.
 //!
-//! The logos are trademarks of their owners. They are here to say whose model something is, not
+//! Most of the drawings are from [Lobe Icons](https://github.com/lobehub/lobe-icons), whose MIT
+//! licence ([`LICENSE`]) an app has to ship with them; `logos/SOURCES.md` has the rest. The logos
+//! themselves are trademarks of their owners. They are here to say whose model something is, not
 //! to suggest that anyone endorses the app showing them.
 
 mod names;
 
 pub use names::{for_model, resolve};
+
+/// The licence of the drawings from Lobe Icons, which an app that shows them has to include.
+pub const LICENSE: &str = include_str!("../LICENSE.lobe-icons");
 
 /// What a logo is drawn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -59,11 +64,13 @@ pub enum Brand {
     Hunyuan,
     Ernie,
     Huggingface,
+    Longcat,
+    Reflection,
 }
 
 impl Brand {
     /// Every supported brand, in display order.
-    pub const ALL: [Brand; 25] = [
+    pub const ALL: [Brand; 27] = [
         Brand::Claude,
         Brand::Gemini,
         Brand::Gemma,
@@ -89,6 +96,8 @@ impl Brand {
         Brand::Hunyuan,
         Brand::Ernie,
         Brand::Huggingface,
+        Brand::Longcat,
+        Brand::Reflection,
     ];
 
     /// Its name, as its maker writes it.
@@ -119,6 +128,8 @@ impl Brand {
             Brand::Hunyuan => "Hunyuan",
             Brand::Ernie => "ERNIE",
             Brand::Huggingface => "Hugging Face",
+            Brand::Longcat => "LongCat",
+            Brand::Reflection => "Reflection",
         }
     }
 
@@ -156,12 +167,17 @@ impl Brand {
             Brand::Hunyuan => include_str!("../logos/hunyuan.svg"),
             Brand::Ernie => include_str!("../logos/ernie.svg"),
             Brand::Huggingface => include_str!("../logos/huggingface.svg"),
+            Brand::Longcat => match ground {
+                Ground::Light => include_str!("../logos/longcat-light.svg"),
+                Ground::Dark => include_str!("../logos/longcat-dark.svg"),
+            },
+            Brand::Reflection => include_str!("../logos/reflection.svg"),
         }
     }
 
     /// Its logo is one plain shape in `currentColor`, to be drawn in the app's text colour.
     pub fn is_ink(self) -> bool {
-        matches!(self, Brand::Grok | Brand::Cognition)
+        matches!(self, Brand::Grok | Brand::Cognition | Brand::Reflection)
     }
 }
 

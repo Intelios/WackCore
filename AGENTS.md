@@ -11,6 +11,7 @@ Read [VISION.md](VISION.md) for the author’s original vision and [README.md](R
 | `cargo deny check licenses` | After adding or bumping a dependency. |
 | `WACKCORE_RECORD=1 cargo test -p wackcore-providers --test recordings` | Records requests and replies again after an intended change. |
 | `cargo catalog` | Regenerates the built-in model snapshot and price list from models.dev. Review the diff. |
+| `cargo run -p wackcore-logos --example sheet` | Draws every logo on light and dark into `target/logos.html`. Look at it after changing one. |
 | `cargo lab …` | Tries a real provider (`examples/lab`). Needs a key in `.env` and spends the owner's money, so run it only when asked or when a change needs it. Never print or copy the key. |
 
 ## What other apps rely on
@@ -19,6 +20,7 @@ Read [VISION.md](VISION.md) for the author’s original vision and [README.md](R
 - **The saved form of messages.** WackCode writes `Message`, `Block`, `Usage` and the rest straight into chat files. Fields can be added if they are optional both ways. Renaming or removing one makes old chats unreadable.
 - **Earlier prices.** `data/prices.json` holds what models used to cost, which models.dev forgets. Never start it again from empty: `cargo catalog` reads the file on disk and carries it on.
 - **Nothing of one app's in here.** Names, tool groups and the place settings live come in through `AppIdentity`. Coding rules belong to WackCode, story rules to WackChatter.
+- **Logos.** An unknown maker is `None`, never a guess: a wrong logo is worse than none. The test over the bundled catalogue fails when a refresh brings a name the rules don't know.
 - **Errors are sentences for the person using the app**, and never contain a key.
 - **WackCode pins a commit.** After a change here, bump the pin there as its own task and run its tests.
 
