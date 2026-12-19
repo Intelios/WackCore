@@ -40,6 +40,9 @@ pub const SOURCE: &str = "https://models.dev/catalog.json";
 /// The version of the slim format below. A copy with another version is not read.
 pub const VERSION: u32 = 1;
 
+/// The licence of models.dev's data. An app built with the snapshot has to ship this text with it.
+pub const DATA_LICENSE: &str = include_str!("../data/LICENSE.models.dev");
+
 /// The snapshot built into the crate.
 const BUNDLED: &str = include_str!("../data/models.json");
 
