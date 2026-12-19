@@ -2,7 +2,7 @@
 
 WackCore is a Rust library for building apps that talk to language models. The idea is to solve provider compatibility, streaming, reasoning, prompt caching and usage accounting once, then let each app decide how to use them.
 
-**Status** — The model engine, model catalogue and compaction basics from WackCode now live here, and WackCode runs on them on a branch. Pricing and usage accounting aren't built yet, and nothing is published to crates.io. The [original vision](VISION.md) is in my own words.
+**Status** — The model engine, model catalogue and compaction basics from WackCode now live here, and WackCode runs on them. Pricing and usage accounting aren't built yet, and nothing is published to crates.io. The [original vision](VISION.md) is in my own words.
 
 ## A first conversation
 

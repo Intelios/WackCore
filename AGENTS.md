@@ -40,7 +40,7 @@ Each project has its own Git history and `AGENTS.md`. Read the relevant instruct
 
 Paths in this section are relative to the named app.
 
-- **WackCode** — Its provider and catalogue crates moved here (branch `wackcore`), where the code still calls them `wack_llm` and `wack_catalog`. `crates/wack-core/src/identity.rs` is how it names itself, and `crates/wack-agent/src/compaction.rs` is its coding summary on top of the shared compaction. Its `crates/wack-core/` is WackCode's application engine, distinct from this project. Coding workflows, sub-agents and project tools belong to WackCode.
+- **WackCode** — Its provider and catalogue crates moved here, where the code still calls them `wack_llm` and `wack_catalog`. `crates/wack-core/src/identity.rs` is how it names itself, and `crates/wack-agent/src/compaction.rs` is its coding summary on top of the shared compaction. Its `crates/wack-core/` is WackCode's application engine, distinct from this project. Coding workflows, sub-agents and project tools belong to WackCode.
 - **WackChatter** — See `shared/prompt/assemble.ts`, `shared/providers/promptCache.ts`, `shared/providers/request.ts` and `src/lib/generation.ts`. Preserve ordered messages, including system messages within chat history, preset sampling controls, swipes and app-selected cache points. The app owns prompt assembly, SillyTavern compatibility and story memory.
 - **TokenTrail** — See `crates/core/src/pricing.rs` and `crates/core/pricing/pricing.json` for current matching, dated rates and cache pricing. Its `docs/` directory describes both apps' usage ledgers. TokenTrail should be able to consume catalogue and pricing data independently of generation.
 
