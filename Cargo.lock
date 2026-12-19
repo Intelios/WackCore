@@ -1530,6 +1530,15 @@ name = "wackcore-identity"
 version = "0.1.0"
 
 [[package]]
+name = "wackcore-lab"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tokio",
+ "wackcore",
+]
+
+[[package]]
 name = "wackcore-providers"
 version = "0.1.0"
 dependencies = [

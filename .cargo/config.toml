@@ -2,3 +2,6 @@
 # Regenerate the model catalogue built into wackcore-catalog from models.dev: `cargo catalog`, or
 # `cargo catalog --input catalog.json` for a feed downloaded earlier.
 catalog = "run -q -p wackcore-catalog --example update --"
+# Try WackCore against a real provider: `cargo lab chat`, `cargo lab all` (examples/lab). It needs a
+# key in .env and spends real tokens.
+lab = "run -q -p wackcore-lab --"
