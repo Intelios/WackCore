@@ -18,18 +18,24 @@
 //!   Nothing is read that is not used.
 //! - **Facts, never destinations.** A provider's `api` address and the code-owned `hosts` hints
 //!   only rank suggestions for the address the user typed. Nothing here is ever contacted except
-//!   the feed itself, by [`download`], when the app asks.
-//! - **Not here yet.** Prices, and models that can't call tools: the importer leaves both out.
+//!   the feed itself, by [`download`], when the app asks. An app with an HTTP client of its own
+//!   can leave the `download` feature out and fetch [`SOURCE`] itself.
+//! - **Prices** are a list of their own, in [`prices`].
+//! - **Not here yet.** Models that can't call tools: [`import`] leaves them out, though [`prices`]
+//!   has what they cost.
 
 use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "download")]
 mod download;
 mod hosts;
 mod import;
+pub mod prices;
 mod search;
 
+#[cfg(feature = "download")]
 pub use download::{Limits, download};
 pub use import::{Imported, import};
 pub use search::{Match, SUGGESTIONS, Suggestion};

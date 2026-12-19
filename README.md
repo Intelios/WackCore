@@ -2,7 +2,7 @@
 
 WackCore is a Rust library for building apps that talk to language models. The idea is to solve provider compatibility, streaming, reasoning, prompt caching and usage accounting once, then let each app decide how to use them.
 
-**Status** — The model engine, model catalogue and compaction basics from WackCode now live here, and WackCode runs on them. Pricing and usage accounting aren't built yet, and nothing is published to crates.io. The [original vision](VISION.md) is in my own words.
+**Status** — The model engine, model catalogue and compaction basics from WackCode now live here, and WackCode runs on them. The catalogue also has list prices, which TokenTrail 2 is being moved onto. Usage accounting isn't built yet, and nothing is published to crates.io. The [original vision](VISION.md) is in my own words.
 
 ## A first conversation
 
@@ -35,9 +35,10 @@ wackcore = { git = "https://github.com/Intelios/WackCore", rev = "…" }
 - **Tool calls**, including the broken JSON models sometimes write, and ids carried over when a chat switches provider.
 - **Retries** for rate limits, busy servers and dropped connections, honouring the wait a provider asks for.
 - **A model catalogue** from [models.dev](https://models.dev/), built in so it works offline and refreshed when the app asks.
+- **List prices** from the same feed, under the names models go by, long-prompt prices included. Earlier prices are kept with the date they ended, so a price change never rewrites what past calls cost.
 - **Compaction** for conversations that outgrow a model, summarised by whatever instructions the app gives.
 
-**Not yet:** switching reasoning off on models that do it by default (off only leaves the setting out), prices and cost, sampling settings, system messages inside a conversation, cache points the app places itself, several replies at once, and models without tool support in the catalogue.
+**Not yet:** switching reasoning off on models that do it by default (off only leaves the setting out), working out what a reply cost, sampling settings, system messages inside a conversation, cache points the app places itself, several replies at once, and models without tool support in the catalogue.
 
 ## Why build it?
 
@@ -67,16 +68,28 @@ Ordinary catalogue additions should work without an app release. A new API forma
 | --- | --- |
 | `crates/wackcore/` | The front door. Each part below is a feature, all on by default. |
 | `crates/wackcore-providers/` | Provider APIs, streaming, reasoning, caching, tool calls and retries. |
-| `crates/wackcore-catalog/` | What is known about each model. Prices come later. |
+| `crates/wackcore-catalog/` | What is known about each model, and what it costs. |
 | `crates/wackcore-agent/` | Compaction. The loop that runs an app's tools stays with the app. |
 | `crates/wackcore-identity/` | Which app is asking, for the requests and errors that name it. |
-| `crates/wackcore-usage/` | Empty. Token accounting and costs, once pricing work starts. |
+| `crates/wackcore-usage/` | Empty. Token accounting and costs, once two apps need the same. |
 | `examples/lab/` | A small command line app that tries all of it against a real provider. |
 | `docs/`, `tests/` | Empty for now: longer documentation, and tests that span several crates. |
 
-An app that only wants the catalogue can say so: `default-features = false, features = ["catalog"]`.
+An app that only wants the catalogue can say so: `default-features = false, features = ["catalog"]`. One with an HTTP client of its own can depend on `wackcore-catalog` alone, without its `download` feature, and pass it the bytes.
 
 These boundaries are a starting point. The first measure of success is whether the same library can serve all three apps while leaving each one in control of its own behaviour.
+
+## Prices
+
+```rust
+use wackcore::catalog::prices::{self, forms};
+
+let list = prices::bundled();
+// However a tool wrote the name down: vendor, dots, date, effort and all.
+let opus = forms("anthropic/claude-opus-5.5-high").iter().find_map(|name| list.get(name));
+```
+
+A price is what the model's maker charges on its own API. A maker that sells none gets the price most hosts agree on, and where they don't agree the model has no price. To keep a list fresh, an app fetches [the feed](https://models.dev/catalog.json), calls `prices::import`, then `carry` with the list it had, which is what keeps earlier prices. models.dev only has today's, so a change is dated when it was noticed, and one within 14 days of a release counts as a correction.
 
 ## Trying it
 
