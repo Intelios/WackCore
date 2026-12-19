@@ -1,0 +1,12 @@
+[package]
+name = "wackcore-logos"
+description = "Logos for models and their makers as SVG, and which one a model wears."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+regex = "1"

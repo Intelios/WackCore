@@ -11,15 +11,17 @@ publish.workspace = true
 [features]
 # Everything is on to start with. An app that wants one part turns the rest off:
 # wackcore = { …, default-features = false, features = ["catalog"] }
-default = ["providers", "catalog", "agent"]
+default = ["providers", "catalog", "agent", "logos"]
 providers = ["dep:wackcore-providers"]
 catalog = ["dep:wackcore-catalog"]
 agent = ["providers", "dep:wackcore-agent"]
+logos = ["dep:wackcore-logos"]
 
 [dependencies]
 wackcore-agent = { workspace = true, optional = true }
 wackcore-catalog = { workspace = true, optional = true }
 wackcore-identity.workspace = true
+wackcore-logos = { workspace = true, optional = true }
 wackcore-providers = { workspace = true, optional = true }
 
 [dev-dependencies]

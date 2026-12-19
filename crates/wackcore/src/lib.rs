@@ -23,6 +23,7 @@
 //! | `providers` | [`providers`]: requests, streaming, caching, reasoning, tool calls and retries |
 //! | `catalog` | [`catalog`]: what is known about each model, from models.dev |
 //! | `agent` | [`agent`]: keeping a long conversation inside a model's context window |
+//! | `logos` | [`logos`]: a logo for each model's maker, as SVG |
 //!
 //! What stays with the app: its prompts, its tools, where it keeps chats and keys, and when it
 //! does any of this.
@@ -33,6 +34,8 @@ pub use wackcore_identity::AppIdentity;
 pub use wackcore_agent as agent;
 #[cfg(feature = "catalog")]
 pub use wackcore_catalog as catalog;
+#[cfg(feature = "logos")]
+pub use wackcore_logos as logos;
 #[cfg(feature = "providers")]
 pub use wackcore_providers as providers;
 
