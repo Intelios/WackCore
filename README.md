@@ -35,7 +35,7 @@ wackcore = { git = "https://github.com/Intelios/WackCore", rev = "…" }
 - **Tool calls**, including the broken JSON models sometimes write, and ids carried over when a chat switches provider.
 - **Retries** for rate limits, busy servers and dropped connections, honouring the wait a provider asks for.
 - **A model catalogue** from [models.dev](https://models.dev/), built in so it works offline and refreshed when the app asks.
-- **List prices** from the same feed, under the names models go by, long-prompt prices included. Earlier prices are kept with the date they ended, so a price change never rewrites what past calls cost.
+- **List prices** from the same feed, under the names models go by, long-prompt prices included. Earlier prices are kept with the date they ended, so a price change never rewrites what past calls cost. The same list says which models have open weights.
 - **Logos** for models and their makers as SVG, and which one a model wears, worked out from its name.
 - **Compaction** for conversations that outgrow a model, summarised by whatever instructions the app gives.
 

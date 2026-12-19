@@ -17,6 +17,8 @@
 //!   ($0) says nothing about what the model costs.
 //! - **Prices are dated.** [`Prices::carry`] keeps what an older list said: calls made before a
 //!   change keep the price they ran at, and a model the feed drops keeps its last one.
+//! - **Open or closed.** The list also says whose weights can be downloaded
+//!   ([`Prices::open_weights`]), priced or not. A model nobody speaks for is unknown, not closed.
 //! - **Separate from the [`Catalog`](crate::Catalog).** That lists models an agent can use. This
 //!   also covers models without tool support, and is small enough to keep in an app's own storage
 //!   ([`Prices::to_json`], [`Prices::parse`]).
@@ -137,6 +139,9 @@ pub struct Prices {
     /// When the feed was read, in milliseconds since 1970.
     pub captured: u64,
     pub names: BTreeMap<String, Listed>,
+    /// Whether a model's weights are open, under the same names, for models without a price too.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub weights: BTreeMap<String, bool>,
 }
 
 impl Prices {
@@ -147,14 +152,14 @@ impl Prices {
 
     /// The list as an app stores it: a name to a line, so a snapshot's diff shows what changed.
     pub fn to_json(&self) -> String {
-        let lines: Vec<String> = self
-            .names
-            .iter()
-            .map(|(name, listed)| {
-                format!("{}:{}", serde_json::to_string(name).unwrap_or_default(), serde_json::to_string(listed).unwrap_or_default())
-            })
-            .collect();
-        format!("{{\"version\":{},\"captured\":{},\"names\":{{\n{}\n}}}}\n", self.version, self.captured, lines.join(",\n"))
+        fn lines<T: Serialize>(map: &BTreeMap<String, T>) -> String {
+            let line = |(name, value): (&String, &T)| {
+                format!("{}:{}", serde_json::to_string(name).unwrap_or_default(), serde_json::to_string(value).unwrap_or_default())
+            };
+            map.iter().map(line).collect::<Vec<_>>().join(",\n")
+        }
+        let weights = if self.weights.is_empty() { String::new() } else { format!(",\"weights\":{{\n{}\n}}", lines(&self.weights)) };
+        format!("{{\"version\":{},\"captured\":{},\"names\":{{\n{}\n}}{weights}}}\n", self.version, self.captured, lines(&self.names))
     }
 
     /// The price under exactly this name, as [`forms`] spells it.
@@ -162,10 +167,20 @@ impl Prices {
         self.names.get(name)
     }
 
+    /// Whether anyone can download this model's weights, by the closest of its [`forms`] the feed
+    /// speaks for. `None` when it says nothing, or its makers' records disagree.
+    pub fn open_weights(&self, name: &str) -> Option<bool> {
+        forms(name).iter().find_map(|form| self.weights.get(form)).copied()
+    }
+
     /// Takes over what an `older` list knew: the prices before the ones here, and names this one
     /// lacks. A change counts from when this list was read, the closest anyone knows, and a price
-    /// that had stood for less than [`SETTLES_AFTER_MS`] is replaced instead.
+    /// that had stood for less than [`SETTLES_AFTER_MS`] is replaced instead. Whose weights are open
+    /// has no history: what this list says stands.
     pub fn carry(&mut self, older: &Prices) {
+        for (name, open) in &older.weights {
+            self.weights.entry(name.clone()).or_insert(*open);
+        }
         for (name, old) in &older.names {
             let Some(new) = self.names.get_mut(name) else {
                 self.names.insert(name.clone(), old.clone());
@@ -294,11 +309,19 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Prices, S
     let providers = object(feed.providers).ok_or("models.dev's list has no providers in it, so it can't be read.")?;
     let providers: BTreeMap<String, Provider> =
         providers.into_iter().filter_map(|(id, raw)| Some((id, serde_json::from_str(raw.get()).ok()?))).collect();
-    let makers: BTreeSet<String> = object(feed.models).unwrap_or_default().into_keys().filter(|id| id.contains('/')).collect();
+    // Each maker's record, and whether it says the weights are open.
+    let makers: BTreeMap<String, Option<bool>> = object(feed.models)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(id, _)| id.contains('/'))
+        .map(|(id, raw)| (id, serde_json::from_str::<Value>(raw.get()).ok().as_ref().and_then(open)))
+        .collect();
 
     // Every offer of each maker's model, and what providers list that no maker's record covers.
     let mut offers: BTreeMap<&str, Vec<Offer>> = BTreeMap::new();
     let mut loose: Vec<Offer> = Vec::new();
+    // What hosts say of the weights behind each of their names.
+    let mut said: BTreeMap<String, BTreeSet<(&str, bool)>> = BTreeMap::new();
     for (provider, listed) in &providers {
         for (id, raw) in &listed.models {
             let Ok(Value::Object(model)) = serde_json::from_str::<Value>(raw.get()) else { continue };
@@ -307,11 +330,22 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Prices, S
                 continue;
             }
             let own = format!("{provider}/{id}");
-            let maker = text("canonical_model_id").and_then(|id| makers.get(id)).or_else(|| makers.get(&own));
+            let maker = text("canonical_model_id").and_then(|id| makers.get_key_value(id)).or_else(|| makers.get_key_value(&own));
+            // A name that could be anyone's ("auto") says nothing about a model, as with prices.
+            let name = spell(id);
+            let means_it = match maker {
+                // "gemma4" is a gemma-4 too.
+                Some((maker, _)) => name.split('-').any(|word| word.starts_with(&first_word(maker))),
+                None => name.contains('-'),
+            };
+            let opens = maker.and_then(|(_, opens)| *opens).or_else(|| model.get("open_weights").and_then(Value::as_bool));
+            if let Some(opens) = opens.filter(|_| means_it) {
+                said.entry(name).or_default().insert((provider, opens));
+            }
             let released = text("release_date").filter(|date| day_ms(date).is_some()).map(str::to_string);
             let offer = Offer { provider, id, price: price(model.get("cost")), released };
             match maker {
-                Some(maker) => offers.entry(maker).or_default().push(offer),
+                Some((maker, _)) => offers.entry(maker).or_default().push(offer),
                 None => loose.push(offer),
             }
         }
@@ -350,7 +384,7 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Prices, S
         }
         // Hosts also have names that could be anyone's ("auto", "small"): one that stands for this
         // model says so.
-        let own_word = spell(bare).split('-').next().unwrap_or_default().to_string();
+        let own_word = first_word(model);
         for offer in offers.iter().filter(|offer| offer.provider != shop) {
             let name = spell(offer.id);
             if name.split('-').any(|word| word == own_word) {
@@ -376,7 +410,7 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Prices, S
         }
     }
     // A maker's own listing that has no maker's record yet, as a new model's may not.
-    let shops: BTreeSet<&str> = makers.iter().filter_map(|id| Some(sells_as(id.split_once('/')?.0))).collect();
+    let shops: BTreeSet<&str> = makers.keys().filter_map(|id| Some(sells_as(id.split_once('/')?.0))).collect();
     for offer in loose.iter().filter(|offer| shops.contains(offer.provider) && !offer.id.contains('/')) {
         // One word is too little to go on: "auto" is a router's name everywhere.
         if let Some(price) = offer.price.as_ref().filter(|_| spell(offer.id).contains('-')) {
@@ -391,7 +425,42 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Prices, S
     if names.is_empty() {
         return Err(format!("models.dev's list had no prices {} could read.", app.name()));
     }
-    Ok(Prices { version: VERSION, captured, names })
+    Ok(Prices { version: VERSION, captured, names, weights: weights(&makers, said) })
+}
+
+/// What a record says about its model's weights.
+fn open(record: &Value) -> Option<bool> {
+    record.get("open_weights")?.as_bool()
+}
+
+/// The word a maker's model goes by: "glm" for `zhipuai/glm-5.3`.
+fn first_word(model: &str) -> String {
+    spell(model).split('-').next().unwrap_or_default().to_string()
+}
+
+/// Whose weights are open: what the makers' records say, then the names only hosts use, where two
+/// or more hosts list one and all say the same.
+fn weights(makers: &BTreeMap<String, Option<bool>>, said: BTreeMap<String, BTreeSet<(&str, bool)>>) -> BTreeMap<String, bool> {
+    // `None` where records spelled alike disagree: "mistral-large" has been both.
+    let mut records: BTreeMap<String, Option<bool>> = BTreeMap::new();
+    for (id, opens) in makers {
+        let Some(opens) = *opens else { continue };
+        let known = records.entry(spell(id)).or_insert(Some(opens));
+        if *known != Some(opens) {
+            *known = None;
+        }
+    }
+    let mut weights = records.clone();
+    for (name, hosts) in said {
+        if forms(&name).iter().any(|form| records.contains_key(form)) {
+            continue;
+        }
+        let opens = hosts.first().is_some_and(|(_, opens)| *opens);
+        if hosts.len() >= 2 && hosts.iter().all(|(_, other)| *other == opens) {
+            weights.insert(name, Some(opens));
+        }
+    }
+    weights.into_iter().filter_map(|(name, opens)| Some((name, opens?))).collect()
 }
 
 fn sells_as(maker: &str) -> &str {
@@ -664,7 +733,7 @@ mod tests {
                 (name.to_string(), Listed { now, released: Some("1970-04-11".into()), ..Listed::default() })
             })
             .collect();
-        Prices { version: VERSION, captured: day * DAY, names }
+        Prices { version: VERSION, captured: day * DAY, names, weights: BTreeMap::new() }
     }
 
     /// Each later list, carrying the one before it.
@@ -732,6 +801,62 @@ mod tests {
         assert_eq!(Prices::parse("{}"), None);
     }
 
+    /// Maker records that speak up, and hosts that do for names no record covers.
+    fn weights_feed() -> Value {
+        let says = |open: bool| json!({ "name": "x", "open_weights": open });
+        let of = |maker: &str, open: bool| json!({ "name": "x", "canonical_model_id": maker, "open_weights": open });
+        json!({
+            "providers": {
+                "zai": { "models": { "glm-5.3": chat("zhipuai/glm-5.3", io(1.4, 4.4)) } },
+                "host-a": { "models": {
+                    "glm-5.3:cloud": of("zhipuai/glm-5.3", false), "beam1": of("reflection/beam-1.0-501b", true), "beam": of("reflection/beam-1.0-501b", false),
+                    "auto": of("reflection/beam-1.0-501b", true), "house": says(true), "cat-jam-free": says(false),
+                    "split-7b": says(true), "lonely-7b": says(true), "big-large": says(true)
+                } },
+                "host-b": { "models": {
+                    "beam": of("reflection/beam-1.0-501b", true), "beam1": of("reflection/beam-1.0-501b", true), "auto": of("reflection/beam-1.0-501b", true), "house": says(true),
+                    "cat-jam-free": says(false), "split-7b": says(false), "big-large": says(true)
+                } }
+            },
+            "models": {
+                "zhipuai/glm-5.3": says(true), "zhipuai/glm-5.4": says(false), "reflection/beam-1.0-501b": says(true),
+                "lab/big-large": says(true), "lab/big-large-2025-01-01": says(false), "lab/silent": {}, "lab/odd": { "open_weights": "yes" }
+            }
+        })
+    }
+
+    #[test]
+    fn makers_say_whose_weights_are_open_and_hosts_fill_in() {
+        let prices = import(&crate::test_app(), weights_feed().to_string().as_bytes(), 1).unwrap();
+        let open = |name: &str| prices.open_weights(name);
+        assert_eq!(open("z-ai/GLM-5.3:cloud"), Some(true), "the maker's word, not the host's");
+        assert_eq!(open("glm-5.4"), Some(false), "with no price to its name");
+        assert_eq!(open("beam:cloud"), Some(true), "a host's name for a model with a record");
+        assert_eq!(open("beam1"), Some(true), "run together");
+        assert_eq!(open("cat-jam-free"), Some(false), "hosts agree");
+        assert_eq!(open("split-7b"), None, "they don't");
+        assert_eq!(open("lonely-7b"), None, "one host is not enough");
+        assert_eq!(open("big-large"), None, "the maker has meant both by it");
+        for name in ["auto", "house", "silent", "odd", "glm-5.5", ""] {
+            assert_eq!(open(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn what_a_newer_list_says_of_weights_stands() {
+        let list = |entries: &[(&str, bool)]| Prices {
+            weights: entries.iter().map(|(name, open)| (name.to_string(), *open)).collect(),
+            ..list(200, &[("a", 1.0)])
+        };
+        let mut newer = list(&[("a", true)]);
+        newer.carry(&list(&[("a", false), ("gone", true)]));
+        assert_eq!((newer.open_weights("a"), newer.open_weights("gone")), (Some(true), Some(true)));
+        assert_eq!(Prices::parse(&newer.to_json()), Some(newer));
+        // A list stored before it said anything about them.
+        let older = r#"{"version":1,"captured":5,"names":{"a":{"input":1.0,"output":2.0}}}"#;
+        assert!(Prices::parse(older).unwrap().weights.is_empty());
+    }
+
     #[test]
     fn days_are_counted_from_1970() {
         assert_eq!(day_ms("1970-01-01"), Some(0));
@@ -753,6 +878,10 @@ mod tests {
                 assert!(price.rates.input > 0.0 && price.long.windows(2).all(|pair| pair[0].over < pair[1].over), "{name}");
             }
             assert!(listed.was.windows(2).all(|pair| pair[0].until < pair[1].until), "{name}");
+        }
+        assert!(prices.weights.len() > 600 && prices.weights.keys().all(|name| &spell(name) == name), "{} names", prices.weights.len());
+        for (name, open) in [("claude-opus-5.5", false), ("glm-5.3", true), ("glm-5.4", false), ("gpt-oss:120b", true), ("muse-spark-open", true), ("gemma4:31b", true), ("beam:cloud", true)] {
+            assert_eq!(prices.open_weights(name), Some(open), "{name}");
         }
         for (name, from) in [("claude-opus-5-5", "anthropic"), ("gpt-6-1-sol", "openai"), ("gemini-4-neon", "google"), ("glm-5-3", "zai")] {
             assert_eq!(prices.get(name).and_then(|listed| listed.from.as_deref()), Some(from), "{name}");
