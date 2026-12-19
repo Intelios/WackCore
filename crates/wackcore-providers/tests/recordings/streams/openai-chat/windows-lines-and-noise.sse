@@ -1,0 +1,14 @@
+: hello
+retry: 3000
+
+data: {"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"one"},"finish_reason":null}]}
+
+data: not json
+
+data: {"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":" two"},"finish_reason":null}]}
+
+id: 7
+data:{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":" three"},"finish_reason":"stop"}]}
+
+data: [DONE]
+

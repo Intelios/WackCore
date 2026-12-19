@@ -1,0 +1,64 @@
+//! Talks to model providers.
+//!
+//! ```no_run
+//! use wackcore_providers::{AppIdentity, Delta, HttpProvider, Message, Provider, Request, WireFormat};
+//!
+//! # async fn chat(key: &str) -> Result<(), Box<dyn std::error::Error>> {
+//! let app = AppIdentity::new("My App", env!("CARGO_PKG_VERSION"));
+//! let provider = HttpProvider::new(&app, WireFormat::OpenaiChat, "https://openrouter.ai/api/v1", key)?;
+//! let request = Request::new("anthropic/claude-haiku-5.5").system("Be brief.").message(Message::user("Hello!"));
+//! let reply = provider.stream(&request, &|delta| if let Delta::Text(text) = delta { print!("{text}") }).await?;
+//! println!("\n{:?}", reply.usage);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! Five wire formats live here (Anthropic Messages, OpenAI Responses, OpenAI-compatible Chat
+//! Completions, Google Generative AI, and Mistral native Chat Completions) behind one request,
+//! one stream of deltas and one response type, so nothing above this crate knows which provider it
+//! is talking to. This crate has no UI dependency and never reads credentials from disk: a key is
+//! handed in by the caller and lives only in the client that makes the request.
+
+mod anthropic;
+mod chat;
+mod compat;
+mod error;
+mod google;
+mod http;
+mod ids;
+mod mistral;
+mod model;
+mod responses;
+mod retry;
+/// Server-sent events, for an app that reads a stream of its own (an MCP client, say).
+pub mod sse;
+/// A provider that plays back a script, for an app's own tests.
+pub mod testing;
+pub mod url;
+
+use async_trait::async_trait;
+
+pub use error::{ErrorKind, LlmError};
+pub use wackcore_identity::AppIdentity;
+pub use http::{CHATGPT_API, CHATGPT_LIMIT, ChatGptSession, HttpProvider, plan_error};
+pub use model::{
+    Block, Delta, Effort, Image, Message, Request, Response, Role, StopReason, SystemPart, ToolDef, Usage, WireFormat,
+};
+pub use retry::{MAX_ATTEMPTS, RetryNotice, next_wait, stream_with_retry, stream_with_retry_opts};
+
+/// Where deltas go while a response streams. Called from the task that drives the request.
+pub type DeltaSink<'a> = &'a (dyn Fn(Delta) + Send + Sync);
+
+/// One way of reaching a model.
+#[async_trait]
+pub trait Provider: Send + Sync {
+    /// Sends `request`, reports text and tool input to `deltas` as it arrives, and returns the
+    /// finished response. Dropping the returned future abandons the request.
+    async fn stream(&self, request: &Request, deltas: DeltaSink<'_>) -> Result<Response, LlmError>;
+
+    /// Whether this provider discovers deferred tools itself. When it does not, the agent offers
+    /// its own search tool instead.
+    fn native_tool_search(&self) -> bool {
+        false
+    }
+}

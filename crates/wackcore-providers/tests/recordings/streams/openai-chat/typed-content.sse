@@ -1,0 +1,6 @@
+data: {"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Look."}]},{"type":"thinking","thinking":"Again."},{"type":"text","text":"Hi."},{"type":"image","url":"x"}]},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"length"}]}
+
+data: [DONE]
+

@@ -1,0 +1,5 @@
+data: {"choices":[{"delta":{"content":"joined"},
+data: "finish_reason":"stop"}]}
+
+data: [DONE]
+

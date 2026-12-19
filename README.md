@@ -1,20 +1,55 @@
 # WackCore
 
-WackCore is a proposed Rust library for building apps that talk to language models. The idea is to solve provider compatibility, streaming, reasoning, prompt caching and usage accounting once, then let each app decide how to use them.
+WackCore is a Rust library for building apps that talk to language models. The idea is to solve provider compatibility, streaming, reasoning, prompt caching and usage accounting once, then let each app decide how to use them.
 
-**Status** — This repository contains the [original vision in my own words](VISION.md) and an empty directory structure. There are no Cargo manifests, published crates or integrations yet.
+**Status** — The model engine, model catalogue and compaction basics from WackCode now live here, and WackCode runs on them on a branch. Pricing and usage accounting aren't built yet, and nothing is published to crates.io. The [original vision](VISION.md) is in my own words.
+
+## A first conversation
+
+```rust
+use wackcore::{AppIdentity, Delta, HttpProvider, Message, Provider, Request, WireFormat};
+
+let app = AppIdentity::new("My App", env!("CARGO_PKG_VERSION"));
+let provider = HttpProvider::new(&app, WireFormat::OpenaiChat, "https://openrouter.ai/api/v1", &key)?;
+
+let mut chat = Request::new("anthropic/claude-haiku-5.5")
+    .system("Be brief.")
+    .message(Message::user("Hello!"));
+let reply = provider.stream(&chat, &|delta| if let Delta::Text(text) = delta { print!("{text}") }).await?;
+
+// Send the whole reply back next time. It carries what the provider needs to see again.
+chat.messages.push(reply.message);
+```
+
+[first_chat.rs](crates/wackcore/examples/first_chat.rs) is the same thing as a complete program. Until WackCore is published, depend on it from Git at a fixed commit:
+
+```toml
+wackcore = { git = "https://github.com/Intelios/WackCore", rev = "…" }
+```
+
+## What it does today
+
+- **Five API formats** behind one request and one reply: Anthropic Messages, OpenAI Responses, Chat Completions, Google Gemini and Mistral. Differences between hosts and model generations are worked out from the address and model id.
+- **Prompt caching** wherever a provider offers it, with cache reads and writes counted separately.
+- **Reasoning levels**, and reasoning sent back to the models that need to see it again.
+- **Tool calls**, including the broken JSON models sometimes write, and ids carried over when a chat switches provider.
+- **Retries** for rate limits, busy servers and dropped connections, honouring the wait a provider asks for.
+- **A model catalogue** from [models.dev](https://models.dev/), built in so it works offline and refreshed when the app asks.
+- **Compaction** for conversations that outgrow a model, summarised by whatever instructions the app gives.
+
+**Not yet:** switching reasoning off on models that do it by default (off only leaves the setting out), prices and cost, sampling settings, system messages inside a conversation, cache points the app places itself, several replies at once, and models without tool support in the catalogue.
 
 ## Why build it?
 
-WackCode already has a working model engine. Rebuilding WackChatter as a native Rust app gives us a chance to reuse that work. TokenTrail needs a smaller piece of the same system, a reliable way to identify models and price their usage.
+WackCode already had a working model engine. Rebuilding WackChatter as a native Rust app gives us a chance to reuse that work. TokenTrail needs a smaller piece of the same system, a reliable way to identify models and price their usage.
 
 A developer building an unrelated app should be able to use WackCore too. Someone who only needs a catalogue should be able to use it without pulling in an agent runtime. Someone building a chat app should be able to start with sensible defaults and take control of the exact messages and settings sent to a provider.
 
 ## How the apps fit together
 
-| App | What it does | What WackCore could provide |
+| App | What it does | What WackCore provides, or could |
 | --- | --- | --- |
-| **WackCode** | A native coding assistant with tools, coding agents and sub-agents. | The provider and catalogue code it already uses, extracted with no visible change to the app. |
+| **WackCode** | A native coding assistant with tools, coding agents and sub-agents. | The provider and catalogue code it already used, with no visible change to the app. |
 | **WackChatter** | A character-driven chat and roleplay app. Today it runs in a browser. The vision for version 4 is a standalone native Rust app. | Model access, streaming and cache controls that work with its own characters, lore, presets and story memory. |
 | **TokenTrail** | A desktop app that tracks model usage and estimates costs across AI tools. | Model identities and pricing that can refresh independently of app releases. |
 
@@ -26,15 +61,33 @@ When [models.dev](https://models.dev/) adds a model, each app could refresh its 
 
 Ordinary catalogue additions should work without an app release. A new API format may still need a provider update. The catalogue should work offline, allow corrections for missing or ambiguous entries, and retain historical rates so today's price changes don't rewrite yesterday's estimates.
 
-## Proposed layout
+## Layout
 
-| Directory | Intended purpose |
+| Directory | What it holds |
 | --- | --- |
-| `crates/wackcore/` | Public entry point and defaults for application developers. |
-| `crates/wackcore-catalog/` | Model identities, aliases, capabilities, context limits and pricing. |
-| `crates/wackcore-providers/` | Provider APIs, streaming, reasoning, cache controls and tool calls. |
-| `crates/wackcore-usage/` | Token accounting, cache reads and writes, and cost calculations. |
-| `crates/wackcore-agent/` | Optional shared mechanics for running tools across multiple model calls. |
-| `docs/`, `examples/`, `tests/` | Documentation, integration examples and shared tests. |
+| `crates/wackcore/` | The front door. Each part below is a feature, all on by default. |
+| `crates/wackcore-providers/` | Provider APIs, streaming, reasoning, caching, tool calls and retries. |
+| `crates/wackcore-catalog/` | What is known about each model. Prices come later. |
+| `crates/wackcore-agent/` | Compaction. The loop that runs an app's tools stays with the app. |
+| `crates/wackcore-identity/` | Which app is asking, for the requests and errors that name it. |
+| `crates/wackcore-usage/` | Empty. Token accounting and costs, once pricing work starts. |
+| `examples/lab/` | A small command line app that tries all of it against a real provider. |
+| `docs/`, `tests/` | Empty for now: longer documentation, and tests that span several crates. |
+
+An app that only wants the catalogue can say so: `default-features = false, features = ["catalog"]`.
 
 These boundaries are a starting point. The first measure of success is whether the same library can serve all three apps while leaving each one in control of its own behaviour.
+
+## Trying it
+
+```sh
+cargo test --workspace          # everything, without the internet
+cargo lab models claude haiku   # search the catalogue
+cargo lab all                   # caching, tools, reasoning and compaction on a real provider
+```
+
+`cargo lab` needs an OpenRouter key in `.env` (copy [.env.example](.env.example)) and spends real tokens. Git ignores that file, and the key is never printed.
+
+## Licence
+
+MIT or Apache-2.0, whichever you prefer: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE). The model data comes from models.dev under its [MIT licence](crates/wackcore-catalog/data/LICENSE.models.dev), which an app has to ship with the bundled catalogue.

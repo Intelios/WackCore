@@ -1,0 +1,198 @@
+=== mended-tool-input
+ToolStart { id: "toolu_1", name: "grep" }
+ToolInput { id: "toolu_1", json: "{\"pattern\": \"\\d+\", \"text\": \"a\nb\"}" }
+ToolStart { id: "toolu_2", name: "read" }
+ToolInput { id: "toolu_2", json: "\"{\\\"path\\\": \\\"a.rs\\\"}\"" }
+ToolStart { id: "toolu_3", name: "write" }
+ToolInput { id: "toolu_3", json: "{\"path\": \"b.rs\", \"text\": \"cut" }
+-> MaxTokens Some(Usage { input: 12, output: 32000, cache_read: 300, cache_write: 40 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "toolu_1",
+      "name": "grep",
+      "input": {
+        "pattern": "\\d+",
+        "text": "a\nb"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_2",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_3",
+      "name": "write",
+      "input": "{\"path\": \"b.rs\", \"text\": \"cut"
+    }
+  ]
+}
+
+=== overloaded-halfway
+Text("Half")
+-> Unavailable, retry after None
+Overloaded
+
+=== paused
+Text("One moment")
+-> Other("pause_turn") Some(Usage { input: 12, output: 3, cache_read: 300, cache_write: 40 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "One moment"
+    }
+  ]
+}
+
+=== proxy-without-usage
+Text("ok")
+-> EndTurn None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "ok"
+    }
+  ]
+}
+
+=== refusal
+-> Refusal Some(Usage { input: 12, output: 0, cache_read: 300, cache_write: 40 })
+{
+  "role": "assistant",
+  "content": []
+}
+
+=== server-tool
+-> EndTurn Some(Usage { input: 12, output: 7, cache_read: 300, cache_write: 40 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "opaque",
+      "format": "anthropic-messages",
+      "value": {
+        "type": "server_tool_use",
+        "id": "srvtoolu_1",
+        "name": "tool_search_tool_bm25",
+        "input": {
+          "query": "browser"
+        }
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "anthropic-messages",
+      "value": {
+        "type": "tool_search_tool_result",
+        "tool_use_id": "srvtoolu_1",
+        "content": {
+          "type": "tool_search_tool_search_result",
+          "tool_references": [
+            {
+              "type": "tool_reference",
+              "tool_name": "browser"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "text",
+      "text": "Found it."
+    }
+  ]
+}
+
+=== text
+Text("Hello, ")
+Text("wörld 🦀.")
+-> EndTurn Some(Usage { input: 12, output: 9, cache_read: 300, cache_write: 40 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+
+=== thinking-and-tools
+Thinking("Look ")
+Thinking("first.")
+Text("Reading.")
+ToolStart { id: "toolu_1", name: "read" }
+ToolInput { id: "toolu_1", json: "" }
+ToolInput { id: "toolu_1", json: "{\"path\":" }
+ToolInput { id: "toolu_1", json: " \"a.rs\", \"line\": 3}" }
+ToolStart { id: "toolu_2", name: "now" }
+-> ToolUse Some(Usage { input: 12, output: 25, cache_read: 300, cache_write: 40 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first.",
+      "signature": "c2lnbmVk"
+    },
+    {
+      "type": "opaque",
+      "format": "anthropic-messages",
+      "value": {
+        "type": "redacted_thinking",
+        "data": "aGlkZGVu"
+      }
+    },
+    {
+      "type": "text",
+      "text": "Reading."
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_1",
+      "name": "read",
+      "input": {
+        "path": "a.rs",
+        "line": 3
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_2",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+
+=== too-long
+-> ContextOverflow, retry after None
+prompt is too long: 250000 tokens > 200000 maximum
+
+=== text, ended halfway
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== text, dropped halfway
+-> Network, retry after None
+The connection to the provider failed: error decoding response body
+
+=== nothing
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== hung up without a word
+-> Network, retry after None
+The connection to the provider failed: error sending request
+

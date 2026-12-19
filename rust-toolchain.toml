@@ -1,0 +1,5 @@
+[toolchain]
+# The same pinned release as WackCode, so both repositories build and lint alike. Bump them
+# together, on purpose.
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]

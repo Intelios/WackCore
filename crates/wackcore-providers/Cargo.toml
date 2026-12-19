@@ -1,0 +1,24 @@
+[package]
+name = "wackcore-providers"
+description = "Provider wire formats, streaming events, usage and retries."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wackcore-identity.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+# The recordings answer in providers' places over real TLS (tests/recordings/server.rs).
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+tempfile = "3"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

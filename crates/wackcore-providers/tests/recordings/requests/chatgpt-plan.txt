@@ -1,0 +1,141 @@
+=== first message
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 125
+
+{"model":"gpt-6.3-astra","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== minimal effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 217
+
+{"model":"gpt-6.3-astra","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"minimal","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== low effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 213
+
+{"model":"gpt-6.3-astra","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"low","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== medium effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 216
+
+{"model":"gpt-6.3-astra","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== high effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 214
+
+{"model":"gpt-6.3-astra","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== xhigh effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 215
+
+{"model":"gpt-6.3-astra","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== max effort
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 215
+
+{"model":"gpt-6.3-astra","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"xhigh","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+
+=== a chat that began on anthropic-messages
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 833
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== a chat that began on openai-responses
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 954
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== a chat that began on openai-chat
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 843
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"functions_read_0","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== a chat that began on google-generative-ai
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 819
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== a chat that began on mistral-conversations
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 829
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"medium","summary":"auto"},"input":[{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}]}
+
+=== everything
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+session-id: chat-1
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 7071
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"include":["reasoning.encrypted_content"],"prompt_cache_key":"chat-1","input":[{"role":"developer","content":"Be brief.\n\nUse “quotes”.\n\nThe project is in Rust."},{"role":"user","content":[{"type":"input_text","text":"Look at this."},{"type":"input_image","image_url":"data:image/jpeg;base64,/9j/4AAQ"}]},{"role":"assistant","content":[{"type":"output_text","text":"Two things"},{"type":"output_text","text":" at once."}]},{"type":"function_call","call_id":"functions_read_0","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call","call_id":"functions_read_1","name":"read","arguments":"{}","namespace":"wackcode"},{"type":"function_call","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","name":"read","arguments":"{}","namespace":"wackcode"},{"type":"function_call_output","call_id":"functions_read_0","output":[{"type":"input_text","text":"A picture."},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"functions_read_1","output":"[Tool error]\nNo such file"},{"type":"function_call_output","call_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","output":[{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"role":"user","content":[{"type":"input_text","text":"And be quick."}]},{"type":"function_call","call_id":"functions_read_0_2","name":"read","arguments":"{\"path\":\"b.rs\"}","namespace":"wackcode"},{"type":"function_call_output","call_id":"functions_read_0_2","output":"[Tool error]\nalready framed"},{"type":"function_call","call_id":"functions_read_0_3","name":"read","arguments":"{\"path\":\"c.rs\"}","namespace":"wackcode"},{"role":"assistant","content":[{"type":"output_text","text":"After the call."}]},{"type":"function_call_output","call_id":"functions_read_0_3","output":[{"type":"input_text","text":"[Tool error]"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo="}]},{"type":"function_call_output","call_id":"never-called","output":"Stray."},{"role":"user","content":[{"type":"input_text","text":"<note>It is Tuesday.</note>"}]},{"role":"user","content":[{"type":"input_text","text":"Go on."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"toolu_01A-b","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"toolu_01A-b","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look first."}],"encrypted_content":"Z0FBQUE="},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"call_AbC123","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"call_AbC123","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"functions_read_0_4","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"functions_read_0_4","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"fc-1","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"fc-1","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]},{"role":"user","content":[{"type":"input_text","text":"Read it."}]},{"role":"assistant","content":[{"type":"output_text","text":"Reading."}]},{"type":"function_call","call_id":"abc123XYZ","name":"read","arguments":"{\"path\":\"src/überblick \\\"final\\\".rs\",\"line\":42,\"after\":-7,\"ratio\":0.1,\"large\":18446744073709551615,\"nested\":{\"zebra\":1,\"apple\":[true,null,\"🦀\",\"tab\\there\",\"back\\\\slash\"]},\"empty\":{}}","namespace":"wackcode"},{"type":"function_call_output","call_id":"abc123XYZ","output":"fn main() {}\n"},{"role":"assistant","content":[{"type":"output_text","text":"Done."}]},{"role":"user","content":[{"type":"input_text","text":"Thanks."}]}],"reasoning":{"effort":"high","summary":"auto"},"tools":[{"type":"namespace","name":"wackcode","description":"Local WackCode tools. Use tool_search to discover more tools when available.","tools":[{"type":"function","name":"read","description":"Reads a file.\nOne line per line.","parameters":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","title":"Read","properties":{"path":{"type":"string","description":"Where it is"},"limit":{"type":["integer","null"],"default":100,"minimum":1},"ranges":{"type":"array","items":{"type":"object","properties":{"from":{"type":"integer"},"title":{"type":"string"}},"additionalProperties":false}},"mode":{"enum":["text","hex"],"type":"string"}},"required":["path"],"additionalProperties":false},"strict":false},{"type":"function","name":"ls","description":"","parameters":{},"strict":false},{"type":"function","name":"browser","description":"Opens a page","parameters":{"type":"object","properties":{"url":{"type":"string"}}},"strict":false}]}]}
+
+=== an empty system prompt
+POST https://api.openai.com/v1/responses HTTP/1.1
+accept: text/event-stream
+content-type: application/json
+authorization: Bearer first-token
+host: api.openai.com
+content-length: 123
+
+{"model":"gpt-6.2-sol","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}
+

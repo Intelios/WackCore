@@ -1,0 +1,4 @@
+* text=auto
+# Recorded requests and replies are compared byte for byte.
+*.sse -text
+crates/*/tests/recordings/**/*.txt -text

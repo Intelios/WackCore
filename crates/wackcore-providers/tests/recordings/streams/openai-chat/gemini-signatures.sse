@@ -1,0 +1,6 @@
+data: {"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"type":"function","function":{"name":"read","arguments":"{\"path\":\"a.rs\"}"},"extra_content":{"google":{"thought_signature":"c2ln"}},"index":0,"id":"fc-1"}]},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":null},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"cached_tokens":4}}
+
+data: [DONE]
+

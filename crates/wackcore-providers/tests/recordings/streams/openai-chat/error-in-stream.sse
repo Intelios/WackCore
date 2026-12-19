@@ -1,0 +1,6 @@
+data: {"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Half"},"finish_reason":null}]}
+
+data: {"error":{"code":504,"message":"Gateway timeout"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}
+
+data: [DONE]
+

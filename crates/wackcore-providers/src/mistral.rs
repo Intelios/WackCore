@@ -1,0 +1,437 @@
+//! Mistral's native Chat Completions format (`/v1/chat/completions`).
+//!
+//! Mistral models (Large 4, Magistral, Devstral) differ from generic OpenAI Chat Completions in
+//! three key ways:
+//! - `delta.content` streams typed content chunks (`{ type: "thinking", thinking: [{ type: "text",
+//!   text }] }` and `{ type: "text", text }`) in addition to plain strings.
+//! - Every `tool_call_id` must be exactly 9 ASCII alphanumeric characters (`[a-zA-Z0-9]{9}`). Foreign
+//!   IDs (from switching models mid-chat) are deterministically mapped to 9-char alphanumeric IDs
+//!   consistently across assistant `tool_calls` and `tool` messages.
+//! - `stream_options` is omitted (Mistral emits usage natively on the final chunk).
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use serde_json::{Map, Value, json};
+
+use crate::{
+    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    anthropic::tool_input,
+    chat::decode_typed_content,
+    error::ErrorKind,
+    model::{format_tool_error, synthetic_call_id},
+};
+
+pub fn body(request: &Request) -> Value {
+    let mut body = Map::new();
+    body.insert("model".into(), json!(request.model));
+    body.insert("stream".into(), json!(true));
+    if let Some(max) = request.output_cap(request.max_output_tokens) {
+        body.insert("max_tokens".into(), json!(max));
+    }
+    if let Some(effort) = request.effort {
+        let level = match effort {
+            Effort::Minimal | Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High | Effort::Xhigh | Effort::Max => "high",
+        };
+        body.insert("reasoning_effort".into(), json!(level));
+    }
+
+    let mut ids = ToolIdMap::default();
+    let mut call_names: HashMap<&str, &str> = HashMap::new();
+    for message in &request.messages {
+        for (id, name, _) in message.tool_uses() {
+            call_names.insert(id, name);
+            ids.normalize(id);
+        }
+    }
+
+    let mut messages = Vec::new();
+    let system: Vec<&str> = request.system.iter().map(|part| part.text.as_str()).collect();
+    if !system.is_empty() {
+        messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
+    }
+    for message in &request.messages {
+        push_message(message, &mut ids, &call_names, &mut messages);
+    }
+    body.insert("messages".into(), Value::Array(messages));
+
+    let tools: Vec<Value> = request
+        .tools
+        .iter()
+        .map(|tool| {
+            json!({
+                "type": "function",
+                "function": { "name": tool.name, "description": tool.description, "parameters": tool.input_schema },
+            })
+        })
+        .collect();
+    if !tools.is_empty() {
+        body.insert("tools".into(), Value::Array(tools));
+    }
+    Value::Object(body)
+}
+
+fn push_message(
+    message: &Message,
+    ids: &mut ToolIdMap,
+    call_names: &HashMap<&str, &str>,
+    out: &mut Vec<Value>,
+) {
+    match message.role {
+        Role::Assistant => {
+            let text = message.text();
+            let thinking: Vec<&str> = message
+                .content
+                .iter()
+                .filter_map(|block| match block {
+                    Block::Opaque { format: WireFormat::MistralConversations, value }
+                        if value["type"] == "thinking" =>
+                    {
+                        value["text"].as_str().filter(|s| !s.is_empty())
+                    }
+                    _ => None,
+                })
+                .collect();
+            let calls: Vec<Value> = message
+                .tool_uses()
+                .map(|(id, name, input)| {
+                    let arguments = if input.is_object() { input.to_string() } else { "{}".to_string() };
+                    json!({
+                        "id": ids.normalize(id),
+                        "type": "function",
+                        "function": { "name": name, "arguments": arguments },
+                    })
+                })
+                .collect();
+            if text.is_empty() && calls.is_empty() && thinking.is_empty() {
+                return;
+            }
+            let content = if !thinking.is_empty() {
+                let mut chunks = vec![json!({
+                    "type": "thinking",
+                    "thinking": [{ "type": "text", "text": thinking.join("\n\n") }],
+                })];
+                if !text.is_empty() {
+                    chunks.push(json!({ "type": "text", "text": text }));
+                }
+                Value::Array(chunks)
+            } else {
+                json!(text)
+            };
+            let mut entry = json!({ "role": "assistant", "content": content });
+            if !calls.is_empty() {
+                entry["tool_calls"] = Value::Array(calls);
+            }
+            out.push(entry);
+        }
+        Role::User => {
+            let mut parts = Vec::new();
+            for block in &message.content {
+                match block {
+                    Block::ToolResult { tool_use_id, content, is_error, images } => {
+                        let content = if *is_error { format_tool_error(content) } else { content.clone() };
+                        let mut tool_msg = json!({
+                            "role": "tool",
+                            "tool_call_id": ids.normalize(tool_use_id),
+                            "content": content,
+                        });
+                        if let Some(name) = call_names.get(tool_use_id.as_str()) {
+                            tool_msg["name"] = json!(name);
+                        }
+                        out.push(tool_msg);
+                        for image in images {
+                            let what = image.label.as_deref().map(|label| format!(" ({label})")).unwrap_or_default();
+                            parts.push(json!({
+                                "type": "text",
+                                "text": format!("The image returned by tool call {tool_use_id}{what}:"),
+                            }));
+                            parts.push(json!({ "type": "image_url", "image_url": { "url": image.data_url() } }));
+                        }
+                    }
+                    Block::Text { text } if !text.is_empty() => parts.push(json!({ "type": "text", "text": text })),
+                    Block::Image { media_type, data, .. } => parts.push(json!({
+                        "type": "image_url",
+                        "image_url": { "url": format!("data:{media_type};base64,{data}") },
+                    })),
+                    _ => {}
+                }
+            }
+            match parts.as_slice() {
+                [] => {}
+                [only] if only["type"] == "text" => out.push(json!({ "role": "user", "content": only["text"] })),
+                _ => out.push(json!({ "role": "user", "content": parts })),
+            }
+        }
+    }
+}
+
+/// Deterministic, collision-free mapping from arbitrary tool call ids to Mistral's required
+/// 9-character `[0-9a-zA-Z]{9}` format.
+#[derive(Default)]
+struct ToolIdMap {
+    mapped: HashMap<String, String>,
+    used: HashSet<String>,
+}
+
+impl ToolIdMap {
+    fn normalize(&mut self, raw: &str) -> String {
+        if let Some(existing) = self.mapped.get(raw) {
+            return existing.clone();
+        }
+        let candidate = if is_valid_mistral_id(raw) && !self.used.contains(raw) {
+            raw.to_string()
+        } else {
+            let mut salt = 0u64;
+            loop {
+                let id = hash_base62_9(raw, salt);
+                if !self.used.contains(&id) {
+                    break id;
+                }
+                salt += 1;
+            }
+        };
+        self.used.insert(candidate.clone());
+        self.mapped.insert(raw.to_string(), candidate.clone());
+        candidate
+    }
+}
+
+fn is_valid_mistral_id(id: &str) -> bool {
+    id.len() == 9 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+fn hash_base62_9(input: &str, salt: u64) -> String {
+    const ALPHABET: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    let mut hash: u64 = 0xcbf29ce484222325 ^ salt.wrapping_mul(0x9e3779b97f4a7c15);
+    for byte in input.bytes() {
+        hash ^= byte as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    let mut out = String::with_capacity(9);
+    let mut value = hash;
+    for _ in 0..9 {
+        out.push(ALPHABET[(value % 62) as usize] as char);
+        value /= 62;
+        if value == 0 {
+            hash = hash.rotate_left(13).wrapping_mul(0x100000001b3);
+            value = hash;
+        }
+    }
+    out
+}
+
+#[derive(Default)]
+struct Call {
+    id: String,
+    name: String,
+    arguments: String,
+    announced: bool,
+}
+
+#[derive(Default)]
+pub struct Decoder {
+    text: String,
+    thinking: String,
+    calls: BTreeMap<u64, Call>,
+    finish: Option<String>,
+    usage: Option<Usage>,
+}
+
+impl Decoder {
+    pub fn event(&mut self, data: &Value, deltas: DeltaSink<'_>) -> Result<(), LlmError> {
+        if let Some(error) = data.get("error").filter(|error| !error.is_null()) {
+            let code = crate::error::json_error_code(&error["type"])
+                .or_else(|| crate::error::json_error_code(&error["code"]))
+                .unwrap_or_default();
+            return Err(LlmError::from_stream(&code, error["message"].as_str().unwrap_or_default()));
+        }
+        if let Some(usage) = data.get("usage").filter(|usage| usage.is_object()) {
+            let prompt = usage["prompt_tokens"].as_u64().unwrap_or(0);
+            let cached = usage["prompt_tokens_details"]["cached_tokens"].as_u64().unwrap_or(0);
+            self.usage = Some(Usage {
+                input: prompt.saturating_sub(cached),
+                output: usage["completion_tokens"].as_u64().unwrap_or(0),
+                cache_read: cached,
+                cache_write: 0,
+            });
+        }
+        let choice = &data["choices"][0];
+        if let Some(finish) = choice["finish_reason"].as_str() {
+            self.finish = Some(finish.to_string());
+        }
+        let delta = &choice["delta"];
+        if let Some(piece) = delta["content"].as_str().filter(|piece| !piece.is_empty()) {
+            self.text.push_str(piece);
+            deltas(Delta::Text(piece.to_string()));
+        } else if let Some(parts) = delta["content"].as_array() {
+            decode_typed_content(parts, &mut self.text, &mut self.thinking, deltas);
+        }
+        for key in ["reasoning_content", "reasoning"] {
+            if let Some(piece) = delta[key].as_str().filter(|piece| !piece.is_empty()) {
+                self.thinking.push_str(piece);
+                deltas(Delta::Thinking(piece.to_string()));
+            }
+        }
+        for call in delta["tool_calls"].as_array().into_iter().flatten() {
+            let slot = crate::model::call_slot(&self.calls, call, |entry| entry.id.as_str());
+            let entry = self.calls.entry(slot).or_default();
+            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty()) {
+                entry.id = id.to_string();
+            }
+            if let Some(name) = call["function"]["name"].as_str().filter(|name| !name.is_empty()) {
+                crate::model::merge_name(&mut entry.name, name);
+            }
+            if !entry.announced && !entry.id.is_empty() && !entry.name.is_empty() {
+                entry.announced = true;
+                deltas(Delta::ToolStart { id: entry.id.clone(), name: entry.name.clone() });
+            }
+            if let Some(piece) = call["function"]["arguments"].as_str().filter(|piece| !piece.is_empty()) {
+                entry.arguments.push_str(piece);
+                if entry.announced {
+                    deltas(Delta::ToolInput { id: entry.id.clone(), json: piece.to_string() });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn finish(self) -> Result<Response, LlmError> {
+        let Some(finish) = self.finish else {
+            return Err(LlmError::new(ErrorKind::Network, "The provider's reply ended before it was complete."));
+        };
+        let mut content = Vec::new();
+        if !self.thinking.is_empty() {
+            content.push(Block::Thinking { text: self.thinking.clone(), signature: None });
+            content.push(Block::Opaque {
+                format: WireFormat::MistralConversations,
+                value: json!({ "type": "thinking", "text": self.thinking }),
+            });
+        }
+        if !self.text.is_empty() {
+            content.push(Block::Text { text: self.text });
+        }
+        let mut called = false;
+        for (_index, call) in self.calls {
+            called = true;
+            let id = if call.id.is_empty() { hash_base62_9(&synthetic_call_id(), 0) } else { call.id };
+            content.push(Block::ToolUse { id, name: call.name, input: tool_input(&call.arguments) });
+        }
+        let stop = match finish.as_str() {
+            _ if called => StopReason::ToolUse,
+            "stop" => StopReason::EndTurn,
+            "length" | "model_length" => StopReason::MaxTokens,
+            "content_filter" => StopReason::Refusal,
+            other => StopReason::Other(other.to_string()),
+        };
+        Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage: self.usage })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{SystemPart, testing};
+
+    #[test]
+    fn decodes_typed_thinking_and_text_chunks_and_replays_them() {
+        let stream = r#"data: {"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Think first."}]}]}}]}
+
+data: {"choices":[{"delta":{"content":[{"type":"text","text":"Checking."}]}}]}
+
+data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"AbCdEf123","function":{"name":"read","arguments":"{\"path\":\"a.rs\"}"}}]}}]}
+
+data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":50,"completion_tokens":14}}
+
+data: [DONE]
+
+"#;
+        let collected = testing::Collected::default();
+        let mut decoder = Decoder::default();
+        for event in testing::events(stream) {
+            decoder.event(&event, &|delta| collected.push(delta)).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        assert_eq!(response.stop, StopReason::ToolUse);
+        assert_eq!(collected.text(), "Checking.");
+        assert_eq!(response.usage, Some(Usage { input: 50, output: 14, cache_read: 0, cache_write: 0 }));
+
+        let next = Request {
+            model: "mistral-large-latest".into(),
+            system: vec![SystemPart { text: "System.".into() }],
+            messages: vec![
+                Message::user("go"),
+                response.message,
+                Message {
+                    role: Role::User,
+                    content: vec![Block::ToolResult {
+                        tool_use_id: "AbCdEf123".into(),
+                        content: "boom".into(),
+                        is_error: true,
+                        images: vec![],
+                    }],
+                },
+            ],
+            tools: vec![],
+            max_output_tokens: Some(200),
+            output_limit: None,
+            effort: Some(Effort::High),
+            session_id: None,
+        };
+        let built = body(&next);
+        assert!(built.get("stream_options").is_none());
+        assert_eq!(built["reasoning_effort"], "high");
+        assert_eq!(built["max_tokens"], 200);
+        let assistant = &built["messages"][2];
+        assert_eq!(
+            assistant["content"],
+            json!([
+                { "type": "thinking", "thinking": [{ "type": "text", "text": "Think first." }] },
+                { "type": "text", "text": "Checking." }
+            ])
+        );
+        assert_eq!(assistant["tool_calls"][0]["id"], "AbCdEf123");
+        let tool = &built["messages"][3];
+        assert_eq!(tool["role"], "tool");
+        assert_eq!(tool["tool_call_id"], "AbCdEf123");
+        assert_eq!(tool["name"], "read");
+        assert_eq!(tool["content"], "[Tool error]\nboom");
+    }
+
+    #[test]
+    fn normalizes_foreign_tool_ids_consistently_to_nine_alphanumeric_chars() {
+        let request = Request {
+            model: "devstral-3".into(),
+            system: vec![],
+            messages: vec![
+                Message {
+                    role: Role::Assistant,
+                    content: vec![
+                        Block::ToolUse { id: "toolu_01ABCDEF1234567890".into(), name: "read".into(), input: json!({}) },
+                        Block::ToolUse { id: "toolu_01ABCDEF1234567891".into(), name: "ls".into(), input: json!({}) },
+                    ],
+                },
+                Message {
+                    role: Role::User,
+                    content: vec![
+                        Block::ToolResult { tool_use_id: "toolu_01ABCDEF1234567890".into(), content: "a".into(), is_error: false, images: vec![] },
+                        Block::ToolResult { tool_use_id: "toolu_01ABCDEF1234567891".into(), content: "b".into(), is_error: false, images: vec![] },
+                    ],
+                },
+            ],
+            tools: vec![],
+            max_output_tokens: None,
+            output_limit: None,
+            effort: None,
+            session_id: None,
+        };
+        let built = body(&request);
+        let id1 = built["messages"][0]["tool_calls"][0]["id"].as_str().unwrap();
+        let id2 = built["messages"][0]["tool_calls"][1]["id"].as_str().unwrap();
+        assert!(is_valid_mistral_id(id1), "{id1}");
+        assert!(is_valid_mistral_id(id2), "{id2}");
+        assert_ne!(id1, id2);
+        assert_eq!(built["messages"][1]["tool_call_id"], id1);
+        assert_eq!(built["messages"][2]["tool_call_id"], id2);
+    }
+}

@@ -1,0 +1,176 @@
+=== chatgpt
+Err("Refresh ChatGPT models in Settings › Providers.")
+
+=== anthropic, two pages
+GET https://api.anthropic.com/v1/models?limit=1000 HTTP/1.1
+accept: application/json
+anthropic-version: 2026-10-21
+x-api-key: sk-test
+host: api.anthropic.com
+
+
+
+GET https://api.anthropic.com/v1/models?limit=1000&after_id=claude-b HTTP/1.1
+accept: application/json
+anthropic-version: 2026-10-21
+x-api-key: sk-test
+host: api.anthropic.com
+
+
+
+-> Ok(["claude-a", "claude-b", "claude-c"])
+
+=== anthropic, the same page again
+GET https://proxy.example/v1/models?limit=1000 HTTP/1.1
+accept: application/json
+anthropic-version: 2023-06-01
+host: proxy.example
+
+
+
+GET https://proxy.example/v1/models?limit=1000&after_id=claude-a HTTP/1.1
+accept: application/json
+anthropic-version: 2023-06-01
+host: proxy.example
+
+
+
+-> Ok(["claude-a"])
+
+=== google, two pages
+GET https://generativelanguage.googleapis.com/v1beta/models HTTP/1.1
+accept: application/json
+x-goog-api-key: sk-test
+host: generativelanguage.googleapis.com
+
+
+
+GET https://generativelanguage.googleapis.com/v1beta/models?pageToken=n+2 HTTP/1.1
+accept: application/json
+x-goog-api-key: sk-test
+host: generativelanguage.googleapis.com
+
+
+
+-> Ok(["gemini-a", "gemini-b"])
+
+=== google with a query
+
+
+-> Err("Google base URLs cannot include query parameters. Remove the query and enter any API key in the API key field.")
+
+=== openai
+GET https://api.openai.com/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: api.openai.com
+
+
+
+-> Ok(["gpt-6", "gpt-5"])
+
+=== openrouter
+GET https://openrouter.ai/api/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: openrouter.ai
+
+
+
+-> Ok(["anthropic/claude-opus-5.5"])
+
+=== opencode
+GET https://opencode.ai/zen/v1/models HTTP/1.1
+accept: application/json
+user-agent: WackCode
+authorization: Bearer sk-test
+host: opencode.ai
+
+
+
+-> Ok(["kimi-k3", "glm-5"])
+
+=== a local server
+GET http://localhost:11434/v1/models HTTP/1.1
+accept: application/json
+host: localhost:11434
+
+
+
+-> Ok(["qwen3:8b"])
+
+=== mistral
+GET https://api.mistral.ai/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: api.mistral.ai
+
+
+
+-> Ok(["mistral-large-4"])
+
+=== mistral behind v1
+GET https://api.mistral.ai/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: api.mistral.ai
+
+
+
+-> Err("api.mistral.ai listed no models. Add them by hand.")
+
+=== not a list
+GET https://proxy.example/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: proxy.example
+
+
+
+-> Err("proxy.example answered, but not with a model list WackCode can read.")
+
+=== a refused key
+GET https://proxy.example/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: proxy.example
+
+
+
+-> Err("proxy.example did not accept the API key (401): bad key [key removed]")
+
+=== no list here
+GET https://proxy.example/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: proxy.example
+
+
+
+-> Err("proxy.example has no model list at /v1/models. Add the models by hand.")
+
+=== a broken server
+GET https://proxy.example/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: proxy.example
+
+
+
+-> Err("proxy.example answered with HTTP 500: oops")
+
+=== moved elsewhere
+GET https://proxy.example/v1/models HTTP/1.1
+accept: application/json
+authorization: Bearer sk-test
+host: proxy.example
+
+
+
+-> Err("The provider redirected the request to elsewhere.example. WackCode sends a key only to the address you set, so change the connection's base URL to the final address.")
+
+=== not an address
+
+
+-> Err("Enter a valid base URL, such as https://api.example.com/v1.")
+

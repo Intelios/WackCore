@@ -1,0 +1,153 @@
+=== cut-by-a-filter
+-> Refusal Some(Usage { input: 49, output: 25, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== cut-by-the-cap
+Text("Half")
+-> MaxTokens Some(Usage { input: 49, output: 25, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== error-event
+-> ContextOverflow, retry after None
+Your input exceeds the context window of this model.
+
+=== failed
+-> RateLimited, retry after None
+Rate limit reached for gpt-6. Please try again in 20s.
+
+=== nested-error-event
+-> Invalid, retry after None
+The provider reported an error.
+
+=== reasoning-and-tools
+Thinking("Look first.")
+Thinking("Then read.")
+ToolStart { id: "call_A", name: "read" }
+ToolInput { id: "call_A", json: "{\"path\":" }
+ToolInput { id: "call_A", json: "\"a.rs\"}" }
+ToolStart { id: "call_B", name: "now" }
+-> ToolUse Some(Usage { input: 49, output: 25, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first.\n\nThen read."
+    },
+    {
+      "type": "opaque",
+      "format": "openai-responses",
+      "value": {
+        "type": "reasoning",
+        "id": "rs_1",
+        "summary": [
+          {
+            "type": "summary_text",
+            "text": "Look first."
+          },
+          {
+            "type": "summary_text",
+            "text": "Then read."
+          }
+        ],
+        "encrypted_content": "Z0FBQUE="
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "openai-responses",
+      "value": {
+        "type": "reasoning",
+        "id": "rs_2",
+        "summary": [],
+        "encrypted_content": "Z0FBQUI="
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "call_A",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "call_B",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+
+=== refusal-and-search
+-> EndTurn None
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "opaque",
+      "format": "openai-responses",
+      "value": {
+        "type": "web_search_call",
+        "id": "ws_1",
+        "status": "completed"
+      }
+    },
+    {
+      "type": "text",
+      "text": "I can’t help with that."
+    }
+  ]
+}
+
+=== text
+Text("Hello, ")
+Text("wörld 🦀.")
+-> EndTurn Some(Usage { input: 49, output: 25, cache_read: 1408, cache_write: 0 })
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+
+=== text, ended halfway
+Text("Hello, ")
+Text("wörld 🦀.")
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== text, dropped halfway
+Text("Hello, ")
+Text("wörld 🦀.")
+-> Network, retry after None
+The connection to the provider failed: error decoding response body
+
+=== nothing
+-> Network, retry after None
+The provider's reply ended before it was complete.
+
+=== hung up without a word
+-> Network, retry after None
+The connection to the provider failed: error sending request
+

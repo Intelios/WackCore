@@ -1,0 +1,12 @@
+=== anthropic-messages https://api.anthropic.com
+https://api.anthropic.com AnthropicMessages true
+
+=== anthropic-messages https://proxy.example
+https://proxy.example AnthropicMessages false
+
+=== openai-responses https://api.openai.com/v1
+https://api.openai.com/v1 OpenaiResponses false
+
+=== openai-chat https://api.openai.com/v1
+https://api.openai.com/v1 OpenaiChat false
+
