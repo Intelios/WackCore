@@ -1,0 +1,8 @@
+data: {"id":"d1","model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":"assistant","content":null,"reasoning_content":"Hm."},"finish_reason":null}]}
+
+data: {"id":"d1","model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"content":"Yes.","reasoning_content":null},"finish_reason":null}]}
+
+data: {"id":"d1","model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"content":""},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":9,"total_tokens":109,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":6},"prompt_cache_hit_tokens":0,"prompt_cache_miss_tokens":100}}
+
+data: [DONE]
+

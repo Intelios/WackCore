@@ -7,10 +7,13 @@ use std::{collections::HashMap, sync::Arc};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    AppIdentity, Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    Answer, AppIdentity, Block, Delta, DeltaSink, Details, Effort, Extras, LlmError, Message, Request, Response, Role, StopReason, Usage,
+    WireFormat,
     anthropic::tool_input,
     compat::Compat,
     error::ErrorKind,
+    extras::number,
+    layout::{Layout, Speaker},
     model::format_tool_error,
 };
 
@@ -55,7 +58,15 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
     }
     body.insert("input".into(), Value::Array(input));
 
-    let tools: Vec<Value> = request
+    let tools = tools(request);
+    if !tools.is_empty() {
+        body.insert("tools".into(), Value::Array(tools));
+    }
+    Value::Object(body)
+}
+
+fn tools(request: &Request) -> Vec<Value> {
+    request
         .tools
         .iter()
         .map(|tool| {
@@ -67,7 +78,66 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
                 "strict": false,
             })
         })
-        .collect();
+        .collect()
+}
+
+/// What a chat sends: [`body`] with everything [`Extras`] asks for that this format has. It has
+/// no penalties, seed or stop texts.
+///
+/// The system prompt opens the conversation rather than going in `instructions`. From GPT-6.2 on
+/// those follow the conversation, where nothing after them is ever read from the cache.
+pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value {
+    let layout = Layout::new(request, extras, WireFormat::OpenaiResponses, compat.places);
+    let mut body = Map::new();
+    body.insert("model".into(), json!(request.model));
+    body.insert("stream".into(), json!(true));
+    if compat.responses_send_store_false {
+        body.insert("store".into(), json!(false));
+    }
+    if compat.responses_include_encrypted_reasoning && (request.effort.is_some() || has_encrypted_reasoning(request)) {
+        body.insert("include".into(), json!(["reasoning.encrypted_content"]));
+    }
+    if compat.supports_prompt_cache_key
+        && let Some(session_id) = request.session_id.as_deref().filter(|id| !id.is_empty())
+    {
+        body.insert("prompt_cache_key".into(), json!(session_id));
+    }
+    if let Some(max) = request.output_cap(request.max_output_tokens) {
+        body.insert("max_output_tokens".into(), json!(max));
+    }
+    let sampling = extras.fitting(request, compat);
+    for (key, value) in [("temperature", sampling.temperature), ("top_p", sampling.top_p)] {
+        if let Some(value) = value.and_then(number) {
+            body.insert(key.into(), value);
+        }
+    }
+    let thinking = extras.thinking;
+    let mut reasoning = Map::new();
+    if let Some(effort) = if thinking.off { Some("none") } else { request.effort.map(Effort::as_str) } {
+        reasoning.insert("effort".into(), json!(effort));
+    }
+    // Without being asked for a summary it says nothing of what it thought.
+    if !thinking.off && thinking.shown.unwrap_or(request.effort.is_some()) {
+        reasoning.insert("summary".into(), json!("auto"));
+    }
+    if !reasoning.is_empty() {
+        body.insert("reasoning".into(), Value::Object(reasoning));
+    }
+
+    let instruct = |text: String| json!({ "role": "system", "content": [{ "type": "input_text", "text": text }] });
+    let mut input: Vec<Value> =
+        request.system.iter().filter(|part| !part.text.is_empty()).map(|part| instruct(part.text.clone())).collect();
+    // Calls made by another provider may carry ids this one refuses (`ids.rs`).
+    let mut ids = crate::ids::CallIds::default();
+    for turn in &layout.turns {
+        match turn.speaker {
+            Speaker::System => input.push(instruct(turn.message.text())),
+            Speaker::User | Speaker::Assistant => push_message(&turn.message, compat, &mut ids, &mut input),
+        }
+    }
+    body.insert("input".into(), Value::Array(input));
+
+    let tools = tools(request);
     if !tools.is_empty() {
         body.insert("tools".into(), Value::Array(tools));
     }
@@ -201,6 +271,7 @@ pub struct Decoder {
     /// The stream names a call by its item id; everything else uses its call id.
     call_ids: HashMap<String, String>,
     finished: Option<Value>,
+    details: Details,
 }
 
 fn foreign_call(item: &Value, app: &AppIdentity) -> bool {
@@ -245,6 +316,7 @@ impl Decoder {
                 _ => {}
             }
         }
+        self.read_details(&data["response"]);
         match data["type"].as_str().unwrap_or_default() {
             "response.output_text.delta" => {
                 let piece = text(&data["delta"]);
@@ -292,6 +364,37 @@ impl Decoder {
             _ => {}
         }
         Ok(())
+    }
+
+    /// What an event says about the reply, apart from the reply. Every `response` in the stream
+    /// is the whole of it so far.
+    fn read_details(&mut self, response: &Value) {
+        let details = &mut self.details;
+        for (kept, key) in [(&mut details.id, "id"), (&mut details.model, "model")] {
+            if let Some(value) = response[key].as_str().filter(|value| !value.is_empty()) {
+                *kept = Some(value.to_string());
+            }
+        }
+        if let Some(usage) = response.get("usage").filter(|usage| usage.is_object()) {
+            details.usage = Some(usage_of(usage));
+            details.cache_reported |= usage["input_tokens_details"]["cached_tokens"].is_u64();
+            details.reasoning_tokens = usage["output_tokens_details"]["reasoning_tokens"].as_u64().or(details.reasoning_tokens);
+        }
+        if let Some(reason) = response["incomplete_details"]["reason"].as_str().or(response["status"].as_str())
+            && reason != "in_progress"
+        {
+            details.stop = Some(reason.to_string());
+        }
+    }
+
+    pub fn details(&self) -> &Details {
+        &self.details
+    }
+
+    /// [`Decoder::finish`] with everything else the provider said.
+    pub fn answer(mut self) -> Result<Answer, LlmError> {
+        let details = std::mem::take(&mut self.details);
+        Ok(Answer { response: self.finish()?, others: Vec::new(), details })
     }
 
     pub fn finish(self) -> Result<Response, LlmError> {
@@ -345,18 +448,20 @@ impl Decoder {
         } else {
             StopReason::EndTurn
         };
-        let usage = finished.get("usage").filter(|usage| usage.is_object()).map(|usage| {
-            let input = usage["input_tokens"].as_u64().unwrap_or(0);
-            let cached = usage["input_tokens_details"]["cached_tokens"].as_u64().unwrap_or(0);
-            let written = usage["input_tokens_details"]["cache_write_tokens"].as_u64().unwrap_or(0);
-            Usage {
-                input: input.saturating_sub(cached).saturating_sub(written),
-                output: usage["output_tokens"].as_u64().unwrap_or(0),
-                cache_read: cached,
-                cache_write: written,
-            }
-        });
+        let usage = finished.get("usage").filter(|usage| usage.is_object()).map(usage_of);
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage })
+    }
+}
+
+fn usage_of(usage: &Value) -> Usage {
+    let input = usage["input_tokens"].as_u64().unwrap_or(0);
+    let cached = usage["input_tokens_details"]["cached_tokens"].as_u64().unwrap_or(0);
+    let written = usage["input_tokens_details"]["cache_write_tokens"].as_u64().unwrap_or(0);
+    Usage {
+        input: input.saturating_sub(cached).saturating_sub(written),
+        output: usage["output_tokens"].as_u64().unwrap_or(0),
+        cache_read: cached,
+        cache_write: written,
     }
 }
 

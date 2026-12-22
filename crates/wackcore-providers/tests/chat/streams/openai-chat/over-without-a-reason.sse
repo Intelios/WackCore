@@ -1,0 +1,4 @@
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[{"index":0,"delta":{"content":"All of it."},"finish_reason":null}]}
+
+data: [DONE]
+

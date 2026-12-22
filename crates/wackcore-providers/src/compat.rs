@@ -8,7 +8,11 @@
 
 use reqwest::Url;
 
-use crate::{WireFormat, anthropic};
+use crate::{
+    Effort, WireFormat, anthropic,
+    generations::{Claude, Gemini, Off},
+    layout::Places,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnthropicThinking {
@@ -31,6 +35,21 @@ pub enum GeminiThinking {
 pub enum MaxTokensField {
     MaxTokens,
     MaxCompletionTokens,
+}
+
+/// Where a Chat Completions server takes its reasoning settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChatReasoning {
+    /// OpenRouter's `reasoning` object.
+    Object,
+    /// Gemini's own settings inside `extra_body`, at Google's address.
+    Google,
+    /// `reasoning_effort`, whose lowest level is `none`.
+    Effort,
+    /// `reasoning_effort`, and `thinking: { type: "disabled" }` for none of it.
+    EffortAndType,
+    /// `reasoning_effort`, and `enable_thinking: false` for none of it.
+    EffortAndEnable,
 }
 
 /// Request-shaping flags for one `(WireFormat, base_url, model)` call.
@@ -66,6 +85,24 @@ pub struct Compat {
     // Prompt cache & session affinity
     pub supports_prompt_cache_key: bool,
     pub opencode_headers: bool,
+
+    // Only for `Provider::answer`. What `Provider::stream` sends must not depend on these.
+    pub host: String,
+    pub claude: Option<Claude>,
+    pub gemini: Option<Gemini>,
+    pub openrouter: bool,
+    /// Where a system message inside the conversation may stand as one.
+    pub places: Places,
+    /// Google's Chat Completions keeps only the last system message it is sent, so the ones that
+    /// open a conversation go as one.
+    pub chat_joins_system: bool,
+    /// Gemini from 3 on refuses a tool call without the signature it gave it, or Google's
+    /// stand-in for one that another model made.
+    pub chat_signs_calls: bool,
+    pub chat_reasoning: ChatReasoning,
+    /// DeepSeek refuses a conversation with tools when a reply in it has no `reasoning_content`,
+    /// an empty one included.
+    pub chat_needs_reasoning_with_tools: bool,
 }
 
 impl Compat {
@@ -130,6 +167,30 @@ impl Compat {
         let supports_prompt_cache_key =
             openai_first_party && matches!(format, WireFormat::OpenaiResponses | WireFormat::OpenaiChat);
 
+        let openrouter = host == "openrouter.ai" || host.ends_with(".openrouter.ai");
+        let claude = Claude::parse(model);
+        let gemini = Gemini::parse(model);
+        let google_chat = format == WireFormat::OpenaiChat && (gemini_openai || vertex_openai);
+        // The newer Claude reads a system message where it stands, by Anthropic's own address and
+        // through OpenRouter. For an older one it has to go to the top, and any other server that
+        // turns a chat into Claude's format puts it there too, where it voids the cache.
+        let reads_in_place = claude.is_some_and(Claude::reads_system_in_place)
+            && (anthropic_first_party || (openrouter && format == WireFormat::OpenaiChat));
+        let places = match format {
+            _ if reads_in_place => Places::BeforeReply,
+            WireFormat::AnthropicMessages | WireFormat::GoogleGenerativeAi => Places::Start,
+            WireFormat::OpenaiChat if claude.is_some() || google_chat => Places::Start,
+            WireFormat::MistralConversations => Places::NotAfterReply,
+            WireFormat::OpenaiChat | WireFormat::OpenaiResponses => Places::Anywhere,
+        };
+        let chat_reasoning = match host.as_str() {
+            _ if openrouter => ChatReasoning::Object,
+            _ if gemini_openai && gemini.is_some() => ChatReasoning::Google,
+            "api.deepseek.com" | "api.moonshot.ai" | "api.moonshot.cn" | "api.z.ai" | "open.bigmodel.cn" => ChatReasoning::EffortAndType,
+            "dashscope.aliyuncs.com" | "dashscope-intl.aliyuncs.com" => ChatReasoning::EffortAndEnable,
+            _ => ChatReasoning::Effort,
+        };
+
         Self {
             anthropic_first_party,
             anthropic_thinking,
@@ -148,6 +209,31 @@ impl Compat {
             gemini_inject_skip_signature_for_foreign_calls,
             supports_prompt_cache_key,
             opencode_headers,
+            chat_needs_reasoning_with_tools: host == "api.deepseek.com",
+            host,
+            claude,
+            gemini,
+            openrouter,
+            places,
+            chat_joins_system: google_chat,
+            chat_signs_calls: google_chat && gemini.is_some() && gemini_thinking == GeminiThinking::Level,
+            chat_reasoning,
+        }
+    }
+
+    /// The lowest level of a model that can't be told not to think. `None` when it can.
+    pub fn least_effort(&self) -> Option<Effort> {
+        let claude = self.claude.is_some_and(|claude| matches!(claude.off(), Off::Never | Off::BetweenTools));
+        if claude { Some(Effort::Low) } else { self.gemini.and_then(Gemini::least) }
+    }
+
+    /// Whether the model caches only what a request marks: Claude, by its own address or through
+    /// a server that passes the marks on.
+    pub fn takes_cache_points(&self, format: WireFormat) -> bool {
+        match format {
+            WireFormat::AnthropicMessages => true,
+            WireFormat::OpenaiChat => self.openrouter && self.claude.is_some(),
+            _ => false,
         }
     }
 }
@@ -332,5 +418,30 @@ mod tests {
         );
         assert!(Compat::resolve(WireFormat::GoogleGenerativeAi, "https://opencode.ai/inference/go/v1", "gemini-4-argon").opencode_headers);
         assert!(!Compat::resolve(WireFormat::GoogleGenerativeAi, "https://opencode.ai.example/v1", "gemini-4-argon").opencode_headers);
+    }
+    #[test]
+    fn a_system_message_stays_only_where_it_is_read() {
+        let places = |format, url, model| Compat::resolve(format, url, model).places;
+        let openrouter = "https://openrouter.ai/api/v1";
+        for (model, place) in [
+            ("anthropic/claude-haiku-5.5", Places::BeforeReply),
+            ("anthropic/claude-haiku-4.5", Places::Start),
+            ("anthropic/claude-sonnet-5", Places::Start),
+            ("deepseek/deepseek-r2", Places::Anywhere),
+            ("google/gemini-3.8-flash", Places::Anywhere),
+        ] {
+            assert_eq!(places(WireFormat::OpenaiChat, openrouter, model), place, "{model}");
+        }
+        // Somebody else's server in front of Claude, and Google's own address.
+        assert_eq!(places(WireFormat::OpenaiChat, "http://localhost:8317/v1", "claude-opus-5-5"), Places::Start);
+        let google = Compat::resolve(WireFormat::OpenaiChat, "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash");
+        assert_eq!((google.places, google.chat_joins_system, google.chat_reasoning), (Places::Start, true, ChatReasoning::Google));
+
+        assert_eq!(places(WireFormat::AnthropicMessages, "https://api.anthropic.com", "claude-opus-5-5"), Places::BeforeReply);
+        assert_eq!(places(WireFormat::AnthropicMessages, "https://api.anthropic.com", "claude-sonnet-4-5"), Places::Start);
+        assert_eq!(places(WireFormat::AnthropicMessages, "http://localhost:8317", "claude-opus-5-5"), Places::Start);
+        assert_eq!(places(WireFormat::GoogleGenerativeAi, "https://generativelanguage.googleapis.com/v1beta", "gemini-3-pro"), Places::Start);
+        assert_eq!(places(WireFormat::MistralConversations, "https://api.mistral.ai", "mistral-large-4"), Places::NotAfterReply);
+        assert_eq!(places(WireFormat::OpenaiResponses, "https://api.openai.com/v1", "gpt-6"), Places::Anywhere);
     }
 }

@@ -14,10 +14,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    Answer, Block, Delta, DeltaSink, Details, Effort, Extras, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
     anthropic::tool_input,
-    chat::decode_typed_content,
+    chat::{self, decode_typed_content},
+    compat::Compat,
     error::ErrorKind,
+    layout::{Layout, Speaker},
     model::{format_tool_error, synthetic_call_id},
 };
 
@@ -37,15 +39,7 @@ pub fn body(request: &Request) -> Value {
         body.insert("reasoning_effort".into(), json!(level));
     }
 
-    let mut ids = ToolIdMap::default();
-    let mut call_names: HashMap<&str, &str> = HashMap::new();
-    for message in &request.messages {
-        for (id, name, _) in message.tool_uses() {
-            call_names.insert(id, name);
-            ids.normalize(id);
-        }
-    }
-
+    let (mut ids, call_names) = calls(request);
     let mut messages = Vec::new();
     let system: Vec<&str> = request.system.iter().map(|part| part.text.as_str()).collect();
     if !system.is_empty() {
@@ -56,20 +50,64 @@ pub fn body(request: &Request) -> Value {
     }
     body.insert("messages".into(), Value::Array(messages));
 
-    let tools: Vec<Value> = request
-        .tools
-        .iter()
-        .map(|tool| {
-            json!({
-                "type": "function",
-                "function": { "name": tool.name, "description": tool.description, "parameters": tool.input_schema },
-            })
-        })
-        .collect();
+    let tools = chat::tools(request);
     if !tools.is_empty() {
         body.insert("tools".into(), Value::Array(tools));
     }
     Value::Object(body)
+}
+
+/// What a chat sends: [`body`] with everything [`Extras`] asks for that Mistral takes.
+pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value {
+    let layout = Layout::new(request, extras, WireFormat::MistralConversations, compat.places);
+    let mut body = Map::new();
+    body.insert("model".into(), json!(request.model));
+    body.insert("stream".into(), json!(true));
+    if let Some(max) = request.output_cap(request.max_output_tokens) {
+        body.insert("max_tokens".into(), json!(max));
+    }
+    chat::put_sampling(request, extras, compat, "random_seed", &mut body);
+    let effort = if extras.thinking.off { Some("none") } else { request.effort.map(Effort::as_str) };
+    if let Some(effort) = effort {
+        body.insert("reasoning_effort".into(), json!(effort));
+    }
+
+    let (mut ids, call_names) = calls(request);
+    let mut messages = Vec::new();
+    let system: Vec<&str> = request.system.iter().map(|part| part.text.as_str()).filter(|text| !text.is_empty()).collect();
+    if !system.is_empty() {
+        messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
+    }
+    for turn in &layout.turns {
+        match turn.speaker {
+            Speaker::System => messages.push(json!({ "role": "system", "content": turn.message.text() })),
+            Speaker::User | Speaker::Assistant => push_message(&turn.message, &mut ids, &call_names, &mut messages),
+        }
+    }
+    // Without this Mistral refuses to end on the assistant's words rather than go on from them.
+    if let Some(last) = messages.last_mut().filter(|last| last["role"] == "assistant") {
+        last["prefix"] = json!(true);
+    }
+    body.insert("messages".into(), Value::Array(messages));
+
+    let tools = chat::tools(request);
+    if !tools.is_empty() {
+        body.insert("tools".into(), Value::Array(tools));
+    }
+    Value::Object(body)
+}
+
+/// Every call in the conversation: the ids they are sent under, and their tools' names.
+fn calls(request: &Request) -> (ToolIdMap, HashMap<&str, &str>) {
+    let mut ids = ToolIdMap::default();
+    let mut call_names: HashMap<&str, &str> = HashMap::new();
+    for message in &request.messages {
+        for (id, name, _) in message.tool_uses() {
+            call_names.insert(id, name);
+            ids.normalize(id);
+        }
+    }
+    (ids, call_names)
 }
 
 fn push_message(
@@ -236,6 +274,7 @@ pub struct Decoder {
     calls: BTreeMap<u64, Call>,
     finish: Option<String>,
     usage: Option<Usage>,
+    details: Details,
 }
 
 impl Decoder {
@@ -255,10 +294,19 @@ impl Decoder {
                 cache_read: cached,
                 cache_write: 0,
             });
+            self.details.usage = self.usage;
+            self.details.cache_reported |= usage["prompt_tokens_details"]["cached_tokens"].is_u64();
+            self.details.reasoning_tokens = usage["completion_tokens_details"]["reasoning_tokens"].as_u64();
+        }
+        for (kept, key) in [(&mut self.details.id, "id"), (&mut self.details.model, "model")] {
+            if let Some(value) = data[key].as_str().filter(|value| !value.is_empty()) {
+                *kept = Some(value.to_string());
+            }
         }
         let choice = &data["choices"][0];
         if let Some(finish) = choice["finish_reason"].as_str() {
             self.finish = Some(finish.to_string());
+            self.details.stop = self.finish.clone();
         }
         let delta = &choice["delta"];
         if let Some(piece) = delta["content"].as_str().filter(|piece| !piece.is_empty()) {
@@ -294,6 +342,19 @@ impl Decoder {
             }
         }
         Ok(())
+    }
+
+    pub fn details(&self) -> &Details {
+        &self.details
+    }
+
+    /// [`Decoder::finish`] with everything else the provider said.
+    pub fn answer(mut self) -> Result<Answer, LlmError> {
+        let details = std::mem::take(&mut self.details);
+        if details.stop.as_deref() == Some("error") {
+            return Err(LlmError::new(ErrorKind::Unavailable, "The provider hit an error partway through the reply."));
+        }
+        Ok(Answer { response: self.finish()?, others: Vec::new(), details })
     }
 
     pub fn finish(self) -> Result<Response, LlmError> {

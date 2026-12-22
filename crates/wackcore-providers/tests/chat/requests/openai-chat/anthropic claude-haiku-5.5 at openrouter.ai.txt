@@ -1,0 +1,664 @@
+=== a story
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+x-session-id: chat-1
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "max_tokens": 800,
+  "frequency_penalty": 0.2,
+  "presence_penalty": -0.1,
+  "stop": [
+    "\nWren:",
+    "\n"
+  ],
+  "seed": 7,
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "Mind the third step.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ],
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== thinking hard, in the open
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+x-session-id: chat-1
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "reasoning": {
+    "exclude": false,
+    "effort": "high"
+  },
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "Mind the third step.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ],
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== thinking a little, unseen
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+x-session-id: chat-1
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "reasoning": {
+    "exclude": true,
+    "effort": "minimal"
+  },
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "Mind the third step.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ],
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== told not to think
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+x-session-id: chat-1
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "frequency_penalty": 0.2,
+  "presence_penalty": -0.1,
+  "stop": [
+    "\nWren:",
+    "\n"
+  ],
+  "seed": 7,
+  "reasoning": {
+    "enabled": false
+  },
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "Mind the third step.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ],
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== left to itself, in the open
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+x-session-id: chat-1
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "reasoning": {
+    "exclude": false
+  },
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "Mind the third step.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ],
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== a reply to go on from
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "max_tokens": 200,
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "Go on from where the reply stops.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\"",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"On the nail by the ",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    }
+  ]
+}
+
+=== instructions alone
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Name three birds."
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "One word each.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    }
+  ]
+}
+
+=== with tools
+POST https://openrouter.ai/api/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+http-referer: https://tales.example
+x-title: Tale Spinner
+content-type: application/json
+
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "stream": true,
+  "provider": {
+    "order": [
+      "one",
+      "two"
+    ],
+    "allow_fallbacks": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "Help with a character card.\n\nThe card is below.\n\nname: Wren",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Give her a temper.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "Changing the description.",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"field\":\"description\",\"text\":\"Quick to anger.\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": [
+        {
+          "type": "text",
+          "text": "Done.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "edit",
+        "description": "Changes a field.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+

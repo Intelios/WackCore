@@ -8,12 +8,19 @@ use std::{
 
 use async_trait::async_trait;
 use futures::StreamExt;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
 
 use crate::{
-    AppIdentity, DeltaSink, LlmError, Provider, Request, Response, WireFormat, anthropic, chat, compat::Compat, error::ErrorKind,
-    google, mistral, responses, sse::SseParser,
+    Answer, AppIdentity, Arrivals, DeltaSink, Details, Extras, LlmError, Provider, Request, Response, Routing, Takes, WireFormat,
+    anthropic, chat, compat::Compat, error::ErrorKind, generations::{Claude, Gemini}, google, layout::Places, mistral, responses,
+    sse::SseParser,
 };
+
+/// How long a provider may say nothing before the connection is taken for dead.
+const SILENCE: Duration = Duration::from_secs(300);
+/// What stands for the API key in a header of the person's own.
+const KEY: &str = "{{key}}";
 
 pub const CHATGPT_API: &str = "https://api.openai.com/v1";
 pub const CHATGPT_LIMIT: &str = "ChatGPT usage limit reached. Manage usage in ChatGPT settings.";
@@ -32,6 +39,10 @@ pub struct HttpProvider {
     api_key: String,
     plan: Option<Arc<dyn ChatGptSession>>,
     app: Arc<AppIdentity>,
+    headers: Vec<(HeaderName, String)>,
+    patience: Duration,
+    routing: Routing,
+    report_usage: bool,
 }
 
 impl HttpProvider {
@@ -44,6 +55,10 @@ impl HttpProvider {
             base_url: base_url.trim().trim_end_matches('/').to_string(),
             api_key: api_key.trim().to_string(),
             plan: None,
+            headers: Vec::new(),
+            patience: SILENCE,
+            routing: Routing::default(),
+            report_usage: true,
         })
     }
 
@@ -56,7 +71,82 @@ impl HttpProvider {
             base_url: CHATGPT_API.into(),
             api_key: String::new(),
             plan: Some(session),
+            headers: Vec::new(),
+            patience: SILENCE,
+            routing: Routing::default(),
+            report_usage: true,
         }
+    }
+
+    /// Headers a person set for the connection, sent with everything it asks for. Each replaces
+    /// one made here, however either is capitalised, and an empty one just removes it. `{{key}}`
+    /// stands for the API key, so an app can show a header without showing the key; with no key
+    /// such a header is left out. The error is a sentence for the person.
+    pub fn with_headers(mut self, headers: impl IntoIterator<Item = (String, String)>) -> Result<Self, String> {
+        for (name, value) in headers {
+            let name = name.trim();
+            let known = HeaderName::from_bytes(name.as_bytes()).map_err(|_| format!("“{name}” can't be the name of a header."))?;
+            if matches!(known.as_str(), "content-length" | "transfer-encoding" | "connection") {
+                return Err(format!("“{name}” is worked out for each request and can't be set."));
+            }
+            if HeaderValue::from_bytes(value.replace(KEY, &self.api_key).as_bytes()).is_err() {
+                return Err(format!("The value of “{name}” has characters a header can't carry."));
+            }
+            self.headers.push((known, value));
+        }
+        Ok(self)
+    }
+
+    /// How long the provider may say nothing before the connection is taken for dead, five
+    /// minutes unless told otherwise. Some models think for longer than that before a first word.
+    pub fn with_patience(mut self, silence: Duration) -> Self {
+        self.patience = silence;
+        self
+    }
+
+    /// How OpenRouter chooses who runs a model, for [`Provider::answer`].
+    pub fn with_routing(mut self, routing: Routing) -> Self {
+        self.routing = routing;
+        self
+    }
+
+    /// Whether [`Provider::answer`] asks a Chat Completions server to count what a reply used.
+    /// On by default, and to be turned off for a server that refuses to be asked.
+    pub fn with_usage(mut self, reported: bool) -> Self {
+        self.report_usage = reported;
+        self
+    }
+
+    /// What `model` takes here.
+    pub fn takes(&self, model: &str) -> Takes {
+        let compat = self.compat(model);
+        let (claude, gemini) = (compat.claude, compat.gemini);
+        Takes {
+            cache_points: compat.takes_cache_points(self.format),
+            prefill: claude.is_none_or(Claude::takes_prefill) && gemini.is_none_or(Gemini::takes_prefill),
+            sampling: claude.is_none_or(Claude::takes_samplers) && gemini.is_none_or(Gemini::takes_samplers),
+            system_in_place: compat.places != Places::Start,
+            names: self.format == WireFormat::OpenaiChat,
+            thinking_budget: claude.is_some_and(|claude| !claude.takes_effort())
+                && (compat.openrouter || self.format == WireFormat::AnthropicMessages),
+        }
+    }
+
+    /// The body [`Provider::answer`] sends for this, to show or keep. It never holds the key.
+    pub fn body(&self, request: &Request, extras: &Extras) -> Value {
+        let compat = self.compat(&request.model);
+        match self.format {
+            WireFormat::OpenaiResponses if self.plan.is_some() => responses::plan_body(request, &compat, &self.app),
+            WireFormat::AnthropicMessages => anthropic::answer_body(request, extras, &compat),
+            WireFormat::OpenaiChat => chat::answer_body(request, extras, &compat, &self.routing, self.report_usage),
+            WireFormat::OpenaiResponses => responses::answer_body(request, extras, &compat),
+            WireFormat::GoogleGenerativeAi => google::answer_body(request, extras, &compat),
+            WireFormat::MistralConversations => mistral::answer_body(request, extras, &compat),
+        }
+    }
+
+    fn compat(&self, model: &str) -> Compat {
+        Compat::resolve(self.format, if self.plan.is_some() { CHATGPT_API } else { &self.base_url }, model)
     }
 
     /// The network client for a request starting now. A provider is built for every run, so the
@@ -64,10 +154,10 @@ impl HttpProvider {
     /// that opened it), which keeps connections to a provider open between messages rather than
     /// paying for a new TLS handshake each time. It holds no key: that goes on each request.
     fn client(&self) -> Result<reqwest::Client, LlmError> {
-        type Clients = std::sync::Mutex<std::collections::HashMap<(tokio::runtime::Id, bool), reqwest::Client>>;
+        type Clients = std::sync::Mutex<std::collections::HashMap<(tokio::runtime::Id, bool, Duration), reqwest::Client>>;
         static CLIENTS: std::sync::LazyLock<Clients> =
             std::sync::LazyLock::new(Default::default);
-        let runtime = tokio::runtime::Handle::try_current().ok().map(|handle| (handle.id(), self.plan.is_some()));
+        let runtime = tokio::runtime::Handle::try_current().ok().map(|handle| (handle.id(), self.plan.is_some(), self.patience));
         if let Some(runtime) = runtime
             && let Some(client) = CLIENTS.lock().unwrap_or_else(|error| error.into_inner()).get(&runtime)
         {
@@ -76,7 +166,7 @@ impl HttpProvider {
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(30))
             // A reply can take many minutes, but silence for this long means the connection died.
-            .read_timeout(Duration::from_secs(300))
+            .read_timeout(self.patience)
             .redirect(if self.plan.is_some() { reqwest::redirect::Policy::none() } else { same_origin_redirects() })
             // The web tools turn on reqwest's decompression for the whole build; provider streams
             // stay uncompressed, as they always were.
@@ -129,6 +219,30 @@ impl HttpProvider {
                 url.to_string()
             }
         })
+    }
+
+    /// Sends a request with the person's own headers in place of the ones made here.
+    async fn execute(&self, call: reqwest::RequestBuilder) -> Result<reqwest::Response, reqwest::Error> {
+        if self.headers.is_empty() {
+            return call.send().await;
+        }
+        let (client, request) = call.build_split();
+        let mut request = request?;
+        self.put_own_headers(request.headers_mut());
+        client.execute(request).await
+    }
+
+    fn put_own_headers(&self, headers: &mut HeaderMap) {
+        for (name, value) in &self.headers {
+            headers.remove(name);
+            if value.is_empty() || (value.contains(KEY) && self.api_key.is_empty()) {
+                continue;
+            }
+            if let Ok(mut value) = HeaderValue::from_bytes(value.replace(KEY, &self.api_key).as_bytes()) {
+                value.set_sensitive(true);
+                headers.insert(name, value);
+            }
+        }
     }
 
     fn host_is(&self, host: &str) -> bool {
@@ -241,7 +355,7 @@ impl HttpProvider {
                     _ => call.bearer_auth(&self.api_key),
                 };
             }
-            let reply = call.send().await.map_err(|error| self.redact(&unreachable(&host, error)))?;
+            let reply = self.execute(call).await.map_err(|error| self.redact(&unreachable(&host, error)))?;
             let status = reply.status();
             if status.is_redirection() {
                 return Err(self.redact(&moved(&self.app, &reply).message));
@@ -353,7 +467,7 @@ enum Decoder {
 impl Provider for HttpProvider {
     async fn stream(&self, request: &Request, deltas: DeltaSink<'_>) -> Result<Response, LlmError> {
         let plan = self.plan.is_some();
-        let compat = Compat::resolve(self.format, if plan { CHATGPT_API } else { &self.base_url }, &request.model);
+        let compat = self.compat(&request.model);
         let body = match self.format {
             WireFormat::OpenaiResponses if plan => responses::plan_body(request, &compat, &self.app),
             WireFormat::AnthropicMessages => anthropic::body(request, &compat),
@@ -362,24 +476,7 @@ impl Provider for HttpProvider {
             WireFormat::GoogleGenerativeAi => google::body(request, &compat),
             WireFormat::MistralConversations => mistral::body(request),
         };
-        let url = self.url(&request.model).map_err(|error| self.fail(error))?;
-        let mut call = self.client()?.post(url).header("accept", "text/event-stream");
-        if self.format == WireFormat::AnthropicMessages {
-            call = call.header("anthropic-version", compat.anthropic_version);
-        }
-        if !self.api_key.is_empty() {
-            call = match self.format {
-                WireFormat::AnthropicMessages => call.header("x-api-key", &self.api_key),
-                WireFormat::GoogleGenerativeAi => call.header("x-goog-api-key", &self.api_key),
-                _ => call.bearer_auth(&self.api_key),
-            };
-        }
-        if compat.opencode_headers {
-            call = call.header("user-agent", self.app.product());
-            if let Some(session_id) = request.session_id.as_deref().filter(|id| !id.is_empty()) {
-                call = call.header("x-opencode-session", session_id);
-            }
-        }
+        let mut call = self.call(request, &compat, compat.anthropic_version)?;
         let reply = if let Some(session) = &self.plan {
             // ChatGPT derives the effective cache key from session-id. Without it
             // the service can replace even a stable prompt_cache_key on each turn.
@@ -390,7 +487,7 @@ impl Provider for HttpProvider {
             }
             send_plan(&self.app, session.as_ref(), call, body).await?
         } else {
-            call.json(&body).send().await.map_err(|error| self.fail(network(error)))?
+            self.execute(call.json(&body)).await.map_err(|error| self.fail(network(error)))?
         };
 
         let status = reply.status();
@@ -449,11 +546,208 @@ impl Provider for HttpProvider {
         }
     }
 
+    /// A ChatGPT plan has a contract of its own and takes none of the extras.
+    async fn answer(&self, request: &Request, extras: &Extras, arrivals: &dyn Arrivals) -> Result<Answer, LlmError> {
+        if self.plan.is_some() {
+            return Ok(self.stream(request, &|delta| arrivals.delta(delta)).await?.into());
+        }
+        let compat = self.compat(&request.model);
+        let mut call = self.call(request, &compat, anthropic::answer_version(&compat))?;
+        if compat.openrouter {
+            // Keeps a conversation with the provider that holds its cache.
+            if let Some(id) = request.session_id.as_deref().filter(|id| (1..=256).contains(&id.len()))
+                && let Ok(id) = HeaderValue::from_str(id)
+            {
+                call = call.header("x-session-id", id);
+            }
+            if let Some(site) = self.app.web_address() {
+                call = call.header("http-referer", site).header("x-title", title(self.app.name()));
+            }
+        }
+        let reply = self.execute(call.json(&self.body(request, extras))).await.map_err(|error| self.fail(network(error)))?;
+
+        let status = reply.status();
+        if status.is_redirection() {
+            return Err(self.fail(moved(&self.app, &reply)));
+        }
+        if !status.is_success() {
+            let retry_after = parse_retry_after(reply.headers(), SystemTime::now());
+            let text = reply.text().await.unwrap_or_default();
+            let told = serde_json::from_str(&text).ok().and_then(|body| crate::error::told(&body));
+            return Err(self.fail(LlmError::from_status_with_code(
+                status.as_u16(),
+                error_code(&text).as_deref(),
+                &told.unwrap_or_else(|| error_detail(&text)),
+                retry_after,
+            )));
+        }
+
+        let mut reader = Reader::new(self.format, request, &compat);
+        let mut known = Details::default();
+        let mut take = |reader: &mut Reader, data: &Value| {
+            reader.event(data, &|delta| arrivals.delta(delta)).map_err(|error| self.fail(error))?;
+            if *reader.details() != known {
+                known.clone_from(reader.details());
+                arrivals.details(&known);
+            }
+            Ok(())
+        };
+        // What an answer starts with says what it is. Its headers often don't.
+        let mut bytes = reply.bytes_stream();
+        let mut start = Vec::new();
+        let first = loop {
+            let Some(chunk) = bytes.next().await.transpose().map_err(|error| self.fail(network(error)))? else { break None };
+            start.extend_from_slice(&chunk);
+            if let Some(first) = start.iter().find(|byte| !byte.is_ascii_whitespace()) {
+                break Some(*first);
+            }
+        };
+        match first {
+            // A sign-in page, or a whole website: the address is wrong.
+            Some(b'<') => {
+                let place = self.app.at_connections("Check the base URL");
+                return Err(self.fail(LlmError::new(ErrorKind::Invalid, format!("The provider answered with a web page. {place}"))));
+            }
+            // Some servers can't stream and send all of it at once, whatever they were asked.
+            Some(b'{' | b'[') => {
+                while let Some(chunk) = bytes.next().await.transpose().map_err(|error| self.fail(network(error)))? {
+                    start.extend_from_slice(&chunk);
+                }
+                match serde_json::from_slice::<Value>(&start) {
+                    Ok(Value::Array(pieces)) => pieces.iter().try_for_each(|piece| take(&mut reader, piece))?,
+                    Ok(whole) => take(&mut reader, &whole)?,
+                    Err(_) => return Err(self.fail(LlmError::new(ErrorKind::Network, "The provider's reply can't be read."))),
+                }
+                reader.done();
+            }
+            _ => {
+                let mut parser = SseParser::default();
+                let mut events = parser.push(&start);
+                let mut closed = first.is_none();
+                'reply: loop {
+                    for event in events {
+                        if event.data.trim() == "[DONE]" {
+                            reader.done();
+                            break 'reply;
+                        }
+                        let Ok(data) = serde_json::from_str::<Value>(&event.data) else { continue };
+                        take(&mut reader, &data)?;
+                        if matches!(data["type"].as_str(), Some("message_stop" | "response.completed" | "response.incomplete")) {
+                            break 'reply;
+                        }
+                    }
+                    if closed {
+                        break;
+                    }
+                    let chunk = bytes.next().await.transpose().map_err(|error| self.fail(network(error)))?;
+                    closed = chunk.is_none();
+                    // The stream may end without the blank line that ends its last event.
+                    events = parser.push(chunk.as_deref().unwrap_or(b"\n\n"));
+                }
+                // A connection read to its end can carry the next request. One that a server
+                // holds open after the reply isn't worth the wait.
+                if !closed {
+                    let rest = async { while let Some(Ok(_)) = bytes.next().await {} };
+                    let _ = tokio::time::timeout(Duration::from_millis(250), rest).await;
+                }
+            }
+        }
+        reader.finish(&|delta| arrivals.delta(delta)).map_err(|error| self.fail(error))
+    }
+
     /// Only Anthropic's own endpoint is known to run tool search; a proxy speaking the same format
     /// may not, and the agent's own search tool works everywhere.
     fn native_tool_search(&self) -> bool {
         self.format == WireFormat::AnthropicMessages && self.host_is("api.anthropic.com")
     }
+}
+
+impl HttpProvider {
+    /// The request without its body: where it goes, and the headers every one of them needs.
+    fn call(&self, request: &Request, compat: &Compat, anthropic_version: &str) -> Result<reqwest::RequestBuilder, LlmError> {
+        let url = self.url(&request.model).map_err(|error| self.fail(error))?;
+        let mut call = self.client()?.post(url).header("accept", "text/event-stream");
+        if self.format == WireFormat::AnthropicMessages {
+            call = call.header("anthropic-version", anthropic_version);
+        }
+        if !self.api_key.is_empty() {
+            call = match self.format {
+                WireFormat::AnthropicMessages => call.header("x-api-key", &self.api_key),
+                WireFormat::GoogleGenerativeAi => call.header("x-goog-api-key", &self.api_key),
+                _ => call.bearer_auth(&self.api_key),
+            };
+        }
+        if compat.opencode_headers {
+            call = call.header("user-agent", self.app.product());
+            if let Some(session_id) = request.session_id.as_deref().filter(|id| !id.is_empty()) {
+                call = call.header("x-opencode-session", session_id);
+            }
+        }
+        Ok(call)
+    }
+}
+
+/// Reads a reply for [`Provider::answer`], whichever format it is in.
+enum Reader {
+    Anthropic(anthropic::Decoder),
+    Chat(Box<chat::Reader>),
+    Responses(responses::Decoder),
+    Google(google::Decoder),
+    Mistral(mistral::Decoder),
+}
+
+impl Reader {
+    fn new(format: WireFormat, request: &Request, compat: &Compat) -> Self {
+        match format {
+            WireFormat::AnthropicMessages => Self::Anthropic(anthropic::Decoder::default()),
+            WireFormat::OpenaiChat => Self::Chat(Box::new(chat::Reader::new(request, compat))),
+            WireFormat::OpenaiResponses => Self::Responses(responses::Decoder::new(None)),
+            WireFormat::GoogleGenerativeAi => Self::Google(google::Decoder::default()),
+            WireFormat::MistralConversations => Self::Mistral(mistral::Decoder::default()),
+        }
+    }
+
+    fn event(&mut self, data: &Value, deltas: DeltaSink<'_>) -> Result<(), LlmError> {
+        match self {
+            Self::Anthropic(decoder) => decoder.event(data, deltas),
+            Self::Chat(reader) => reader.event(data, deltas),
+            Self::Responses(decoder) => decoder.event(data, deltas),
+            Self::Google(decoder) => decoder.event(data, deltas),
+            Self::Mistral(decoder) => decoder.event(data, deltas),
+        }
+    }
+
+    /// The stream said it was over. The other formats always say why as well.
+    fn done(&mut self) {
+        if let Self::Chat(reader) = self {
+            reader.done();
+        }
+    }
+
+    fn details(&self) -> &Details {
+        match self {
+            Self::Anthropic(decoder) => decoder.details(),
+            Self::Chat(reader) => reader.details(),
+            Self::Responses(decoder) => decoder.details(),
+            Self::Google(decoder) => decoder.details(),
+            Self::Mistral(decoder) => decoder.details(),
+        }
+    }
+
+    fn finish(self, deltas: DeltaSink<'_>) -> Result<Answer, LlmError> {
+        match self {
+            Self::Anthropic(decoder) => decoder.answer(),
+            Self::Chat(reader) => reader.finish(deltas),
+            Self::Responses(decoder) => decoder.answer(),
+            Self::Google(decoder) => decoder.answer(),
+            Self::Mistral(decoder) => decoder.answer(),
+        }
+    }
+}
+
+/// An app's name as a header can carry it.
+fn title(name: &str) -> String {
+    name.chars().map(|ch| if (' '..='~').contains(&ch) { ch } else { '-' }).collect()
 }
 
 /// Only a validation failure identifying the leading developer message or missing

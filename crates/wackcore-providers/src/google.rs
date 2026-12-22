@@ -10,13 +10,19 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    Answer, Block, Delta, DeltaSink, Details, Effort, Extras, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
     compat::{Compat, GeminiThinking},
     error::ErrorKind,
+    extras::number,
+    generations::Gemini,
+    layout::Layout,
     model::synthetic_call_id,
 };
 
-const SKIP_THOUGHT_SIGNATURE: &str = "skip_thought_signature_validator";
+/// What Google takes in place of the signature of a call that Gemini didn't make.
+pub(crate) const SKIP_THOUGHT_SIGNATURE: &str = "skip_thought_signature_validator";
+/// The most `stopSequences` a request may have.
+const MOST_STOPS: usize = 5;
 
 pub fn body(request: &Request, compat: &Compat) -> Value {
     let mut body = Map::new();
@@ -41,23 +47,116 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
                 };
                 json!({ "includeThoughts": true, "thinkingLevel": level })
             }
-            GeminiThinking::Budget => {
-                let budget = match effort {
-                    Effort::Minimal => 1_024,
-                    Effort::Low => 2_048,
-                    Effort::Medium => 8_192,
-                    Effort::High => 16_384,
-                    Effort::Xhigh | Effort::Max => 24_576,
-                };
-                json!({ "includeThoughts": true, "thinkingBudget": budget })
-            }
+            GeminiThinking::Budget => json!({ "includeThoughts": true, "thinkingBudget": budget_for(effort) }),
         };
         generation.insert("thinkingConfig".into(), thinking);
     }
     if !generation.is_empty() {
         body.insert("generationConfig".into(), Value::Object(generation));
     }
+    body.insert("contents".into(), Value::Array(contents(request, request.messages.iter(), compat)));
+    if !request.tools.is_empty() {
+        body.insert("tools".into(), tools(request));
+    }
 
+    Value::Object(body)
+}
+
+/// What a chat sends: [`body`] with everything [`Extras`] asks for that this model takes.
+pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value {
+    let mut layout = Layout::new(request, extras, WireFormat::GoogleGenerativeAi, compat.places);
+    layout.say_something();
+    let (opening, turns) = layout.turns.split_at(layout.opening);
+
+    let mut body = Map::new();
+    let system: Vec<String> = request
+        .system
+        .iter()
+        .map(|part| part.text.clone())
+        .chain(opening.iter().map(|turn| turn.message.text()))
+        .filter(|text| !text.is_empty())
+        .collect();
+    if !system.is_empty() {
+        body.insert("systemInstruction".into(), json!({ "parts": [{ "text": system.join("\n\n") }] }));
+    }
+
+    let mut generation = Map::new();
+    if let Some(max) = request.output_cap(request.max_output_tokens) {
+        generation.insert("maxOutputTokens".into(), json!(max));
+    }
+    let sampling = extras.fitting(request, compat);
+    for (key, value) in [
+        ("temperature", sampling.temperature),
+        ("topP", sampling.top_p),
+        ("frequencyPenalty", sampling.frequency_penalty),
+        ("presencePenalty", sampling.presence_penalty),
+    ] {
+        if let Some(value) = value.and_then(number) {
+            generation.insert(key.into(), value);
+        }
+    }
+    if let Some(top_k) = sampling.top_k {
+        generation.insert("topK".into(), json!(top_k));
+    }
+    if !sampling.stop.is_empty() {
+        generation.insert("stopSequences".into(), json!(sampling.stop.iter().take(MOST_STOPS).collect::<Vec<_>>()));
+    }
+    if let Some(seed) = sampling.seed {
+        generation.insert("seed".into(), json!(seed));
+    }
+    if let Some(thinking) = thinking(request, extras, compat) {
+        generation.insert("thinkingConfig".into(), thinking);
+    }
+    if !generation.is_empty() {
+        body.insert("generationConfig".into(), Value::Object(generation));
+    }
+
+    body.insert("contents".into(), Value::Array(contents(request, turns.iter().map(|turn| turn.message.as_ref()), compat)));
+    if !request.tools.is_empty() {
+        body.insert("tools".into(), tools(request));
+    }
+    Value::Object(body)
+}
+
+fn thinking(request: &Request, extras: &Extras, compat: &Compat) -> Option<Value> {
+    let asked = extras.thinking;
+    let mut config = Map::new();
+    // The settings are an error on a model that doesn't think. With a level the app knows it
+    // does; without one this has to.
+    let thinks = compat.gemini.is_some_and(Gemini::thinks);
+    if let Some(shown) = asked.shown.filter(|_| thinks || request.effort.is_some()) {
+        config.insert("includeThoughts".into(), json!(shown));
+    }
+    let least_budget = compat.gemini.map_or(0, Gemini::least_budget);
+    match compat.gemini_thinking {
+        GeminiThinking::Level => {
+            // Gemma isn't Gemini, and its lowest is all but nothing.
+            let least = compat.least_effort().unwrap_or(Effort::Minimal);
+            if let Some(level) = if asked.off { Some(least) } else { request.effort } {
+                config.insert("thinkingLevel".into(), json!(level.as_str().to_ascii_uppercase()));
+            }
+        }
+        GeminiThinking::Budget => {
+            if let Some(budget) = if asked.off { Some(least_budget) } else { request.effort.map(budget_for) } {
+                config.insert("thinkingBudget".into(), json!(budget));
+            }
+        }
+    }
+    (!config.is_empty()).then_some(Value::Object(config))
+}
+
+fn budget_for(effort: Effort) -> u32 {
+    match effort {
+        Effort::Minimal => 1_024,
+        Effort::Low => 2_048,
+        Effort::Medium => 8_192,
+        Effort::High => 16_384,
+        Effort::Xhigh | Effort::Max => 24_576,
+    }
+}
+
+/// `messages` as Gemini takes them. They are the request's own, some perhaps left out.
+fn contents<'a>(request: &'a Request, messages: impl Iterator<Item = &'a Message>, compat: &Compat) -> Vec<Value> {
     // Build tool_use_id → tool_name and track which call ids originated from the server so
     // `functionResponse` can name every tool cleanly and echo server ids only when present.
     let mut call_names: HashMap<&str, &str> = HashMap::new();
@@ -81,7 +180,7 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
     }
 
     let mut contents: Vec<Value> = Vec::new();
-    for message in &request.messages {
+    for message in messages {
         let (role, parts) = encode_message(message, compat, &call_names, &server_ids);
         if parts.is_empty() {
             continue;
@@ -97,27 +196,25 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
             contents.push(json!({ "role": role, "parts": parts }));
         }
     }
-    body.insert("contents".into(), Value::Array(contents));
+    contents
+}
 
-    if !request.tools.is_empty() {
-        let declarations: Vec<Value> = request
-            .tools
-            .iter()
-            .map(|tool| {
-                let mut decl = Map::new();
-                decl.insert("name".into(), json!(tool.name));
-                decl.insert("description".into(), json!(tool.description));
-                let params = sanitize_schema(&tool.input_schema);
-                if params.is_object() {
-                    decl.insert("parameters".into(), params);
-                }
-                Value::Object(decl)
-            })
-            .collect();
-        body.insert("tools".into(), json!([{ "functionDeclarations": declarations }]));
-    }
-
-    Value::Object(body)
+fn tools(request: &Request) -> Value {
+    let declarations: Vec<Value> = request
+        .tools
+        .iter()
+        .map(|tool| {
+            let mut decl = Map::new();
+            decl.insert("name".into(), json!(tool.name));
+            decl.insert("description".into(), json!(tool.description));
+            let params = sanitize_schema(&tool.input_schema);
+            if params.is_object() {
+                decl.insert("parameters".into(), params);
+            }
+            Value::Object(decl)
+        })
+        .collect();
+    json!([{ "functionDeclarations": declarations }])
 }
 
 struct CallMeta<'a> {
@@ -329,6 +426,9 @@ pub struct Decoder {
     pieces: Vec<Piece>,
     finish: Option<String>,
     usage: Option<Usage>,
+    details: Details,
+    /// Why the prompt itself was turned away. No reply follows one, and no reason for it to end.
+    blocked: Option<String>,
 }
 
 impl Decoder {
@@ -357,7 +457,20 @@ impl Decoder {
                     cache_read: cached,
                     cache_write: 0,
                 });
+                self.details.usage = self.usage;
+                self.details.reasoning_tokens = usage["thoughtsTokenCount"].as_u64();
+                // Google leaves out a count that is zero, the one for the cache included.
+                self.details.cache_reported = true;
             }
+        }
+        for (kept, key) in [(&mut self.details.id, "responseId"), (&mut self.details.model, "modelVersion")] {
+            if let Some(value) = data[key].as_str().filter(|value| !value.is_empty()) {
+                *kept = Some(value.to_string());
+            }
+        }
+        if let Some(reason) = data["promptFeedback"]["blockReason"].as_str().filter(|reason| !reason.is_empty()) {
+            self.blocked = Some(reason.to_string());
+            self.details.stop = self.blocked.clone();
         }
 
         let Some(candidate) = data["candidates"].as_array().and_then(|candidates| candidates.first()) else {
@@ -365,6 +478,7 @@ impl Decoder {
         };
         if let Some(reason) = candidate["finishReason"].as_str().filter(|reason| !reason.is_empty()) {
             self.finish = Some(reason.to_string());
+            self.details.stop = self.finish.clone();
         }
         for part in candidate["content"]["parts"].as_array().into_iter().flatten() {
             let sig = part["thoughtSignature"]
@@ -423,6 +537,24 @@ impl Decoder {
             }
         }
         Ok(())
+    }
+
+    pub fn details(&self) -> &Details {
+        &self.details
+    }
+
+    /// [`Decoder::finish`] with everything else the provider said.
+    pub fn answer(mut self) -> Result<Answer, LlmError> {
+        let details = std::mem::take(&mut self.details);
+        let blocked = self.finish.is_none().then(|| self.blocked.take()).flatten();
+        if blocked.is_some() {
+            self.finish.clone_from(&blocked);
+        }
+        let mut response = self.finish()?;
+        if blocked.is_some() {
+            response.stop = StopReason::Refusal;
+        }
+        Ok(Answer { response, others: Vec::new(), details })
     }
 
     pub fn finish(self) -> Result<Response, LlmError> {

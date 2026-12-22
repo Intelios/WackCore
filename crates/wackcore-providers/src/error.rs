@@ -164,6 +164,49 @@ pub(crate) fn json_error_code(value: &serde_json::Value) -> Option<String> {
     None
 }
 
+/// What an error body says went wrong, with what a router was told by the provider behind it. A
+/// router's own words are often just "Provider returned error", and the reason sits in
+/// `metadata.raw`, sometimes as JSON inside a string. `None` when it says nothing.
+pub(crate) fn told(body: &serde_json::Value) -> Option<String> {
+    fn read(body: &serde_json::Value, depth: u8) -> Option<String> {
+        if depth > 3 {
+            return None;
+        }
+        // Google wraps the errors in a stream in a list.
+        if let Some(list) = body.as_array() {
+            return list.iter().find_map(|body| read(body, depth + 1));
+        }
+        let error = &body["error"];
+        let said = [&error["message"], &body["message"], error, &body["detail"]]
+            .into_iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(str::trim)
+            .find(|text| !text.is_empty());
+        let raw = &error["metadata"]["raw"];
+        let behind = match raw.as_str() {
+            Some(raw) => match serde_json::from_str(raw) {
+                Ok(inner) => read(&inner, depth + 1),
+                Err(_) => Some(raw.trim().chars().take(500).collect()).filter(|raw: &String| !raw.is_empty()),
+            },
+            None => read(raw, depth + 1),
+        };
+        match (said, behind) {
+            (Some(said), Some(behind)) if said.eq_ignore_ascii_case("provider returned error") || said == behind => Some(behind),
+            (Some(said), Some(behind)) => Some(format!("{said}: {behind}")),
+            (said, behind) => behind.or(said.map(str::to_string)),
+        }
+    }
+    read(body, 0)
+}
+
+/// Whether a reply's reason for ending names a filter: the provider's own, or the model's refusal.
+/// Google's words reach an app as they are when a layer in between doesn't translate them.
+pub(crate) fn is_filter(reason: &str) -> bool {
+    let reason = reason.trim().to_ascii_lowercase();
+    reason.starts_with("content_filter")
+        || matches!(reason.as_str(), "refusal" | "safety" | "prohibited_content" | "blocklist" | "spii" | "recitation")
+}
+
 /// Replaces raw HTML gateway/proxy error pages (nginx/Cloudflare `504 Gateway Time-out`) with
 /// their `<title>` or a short status phrase so the user never sees raw HTML tags.
 fn clean_html_detail(status: u16, detail: &str) -> String {

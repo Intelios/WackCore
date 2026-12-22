@@ -1,0 +1,6 @@
+data: {"id":"m1","model":"mistral-large-4","choices":[{"index":0,"delta":{"content":"Half"},"finish_reason":null}]}
+
+data: {"id":"m1","model":"mistral-large-4","choices":[{"index":0,"delta":{"content":""},"finish_reason":"error"}]}
+
+data: [DONE]
+

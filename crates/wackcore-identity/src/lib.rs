@@ -20,6 +20,7 @@ pub struct AppIdentity {
     tool_namespace: String,
     tool_description: String,
     connections: Option<String>,
+    site: Option<String>,
 }
 
 impl AppIdentity {
@@ -32,6 +33,7 @@ impl AppIdentity {
             tool_description: format!("Local {name} tools."),
             version: version.into(),
             connections: None,
+            site: None,
             name,
         }
     }
@@ -52,12 +54,24 @@ impl AppIdentity {
         self
     }
 
+    /// The app's address on the web. OpenRouter lists the apps that use it, by this and the
+    /// app's name, and is told neither unless an app gives this.
+    pub fn site(mut self, address: impl Into<String>) -> Self {
+        self.site = Some(address.into());
+        self
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }
 
     pub fn version(&self) -> &str {
         &self.version
+    }
+
+    /// The address given with [`Self::site`].
+    pub fn web_address(&self) -> Option<&str> {
+        self.site.as_deref()
     }
 
     pub fn tool_namespace(&self) -> &str {

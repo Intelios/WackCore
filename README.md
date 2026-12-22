@@ -27,19 +27,43 @@ chat.messages.push(reply.message);
 wackcore = { git = "https://github.com/Intelios/WackCore", rev = "…" }
 ```
 
+## Chats
+
+A coding assistant sends one long conversation that only grows. A chat often needs more say over what goes where, so `Provider::answer` takes an `Extras` beside the request:
+
+```rust
+use wackcore::{Cache, CachePoint, Extras, Keep, Sampling};
+
+let mut extras = Extras::default()
+    .sampling(Sampling { temperature: Some(0.9), ..Sampling::default() })
+    // The note below moves down every turn, so only what comes before it is worth keeping.
+    .cache(Cache::At(vec![CachePoint::message(3, Keep::Hour)]));
+// The fifth message is an instruction from the app, and stays where it is in the conversation.
+extras.system.insert(4);
+
+let answer = provider.answer(&chat, &extras, &|delta| if let Delta::Text(text) = delta { print!("{text}") }).await?;
+println!("{:?} tokens of thought, ${:?}", answer.details.reasoning_tokens, answer.details.cost);
+```
+
+What a model or provider doesn't take is left out rather than sent and refused, so an app can pass a person's settings as they are. `HttpProvider::takes` says which of them do something, and `HttpProvider::body` gives the exact request, to show or keep.
+
 ## What it does today
 
 - **Five API formats** behind one request and one reply: Anthropic Messages, OpenAI Responses, Chat Completions, Google Gemini and Mistral. Differences between hosts and model generations are worked out from the address and model id.
-- **Prompt caching** wherever a provider offers it, with cache reads and writes counted separately.
-- **Reasoning levels**, and reasoning sent back to the models that need to see it again.
+- **Prompt caching** wherever a provider offers it, with cache reads and writes counted separately. An app can leave the places to WackCore or choose them, for five minutes or an hour.
+- **Reasoning levels**, reasoning switched off or hidden, and reasoning sent back to the models that need to see it again.
+- **System messages inside a conversation**, where they stand. A model that would move them to the top, which throws away the cache, gets them as user text instead.
+- **Sampling settings** and several replies at once, for the providers that have them.
+- **What a reply used and cost**: reasoning tokens, hour-long cache writes, and what the provider says it charged.
+- **A person's own headers** on a connection, OpenRouter's choice of hosts, and as much patience as a slow thinker needs.
 - **Tool calls**, including the broken JSON models sometimes write, and ids carried over when a chat switches provider.
 - **Retries** for rate limits, busy servers and dropped connections, honouring the wait a provider asks for.
-- **A model catalogue** from [models.dev](https://models.dev/), built in so it works offline and refreshed when the app asks.
+- **A model catalogue** from [models.dev](https://models.dev/), built in so it works offline and refreshed when the app asks. Models that can't call tools are in it for the apps that ask for them (`bundled_all`).
 - **List prices** from the same feed, under the names models go by, long-prompt prices included. Earlier prices are kept with the date they ended, so a price change never rewrites what past calls cost. The same list says which models have open weights.
 - **Logos** for models and their makers as SVG, and which one a model wears, worked out from its name.
 - **Compaction** for conversations that outgrow a model, summarised by whatever instructions the app gives.
 
-**Not yet:** switching reasoning off on models that do it by default (off only leaves the setting out), working out what a reply cost, sampling settings, system messages inside a conversation, cache points the app places itself, several replies at once, and models without tool support in the catalogue.
+**Not yet:** working out what a reply cost when the provider doesn't say.
 
 ## Why build it?
 
@@ -52,7 +76,7 @@ A developer building an unrelated app should be able to use WackCore too. Someon
 | App | What it does | What WackCore provides, or could |
 | --- | --- | --- |
 | **WackCode** | A native coding assistant with tools, coding agents and sub-agents. | The provider and catalogue code it already used, with no visible change to the app. |
-| **WackChatter** | A character-driven chat and roleplay app. Today it runs in a browser. The vision for version 4 is a standalone native Rust app. | Model access, streaming and cache controls that work with its own characters, lore, presets and story memory. |
+| **WackChatter** | A character-driven chat and roleplay app. Version 3 runs in a browser. Version 4, a standalone native Rust app, is being built on this. | Model access, streaming and cache controls that work with its own characters, lore, presets and story memory. |
 | **TokenTrail** | A desktop app that tracks model usage and estimates costs across AI tools. | Model identities and pricing that can refresh independently of app releases. |
 
 The goal is for each app to be a standalone download. Users should be able to install just the app they want. WackCore would compile into each app, with no separate service to install or run.

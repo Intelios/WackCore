@@ -10,11 +10,17 @@ use std::collections::{BTreeMap, HashMap};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    Answer, Block, Delta, DeltaSink, Details, Effort, Extras, LlmError, Message, Request, Response, Role, Routing, StopReason,
+    Usage, WireFormat,
     anthropic::tool_input,
-    compat::{Compat, MaxTokensField},
+    compat::{ChatReasoning, Compat, GeminiThinking, MaxTokensField},
     error::ErrorKind,
+    extras::number,
+    generations::Gemini,
+    google::SKIP_THOUGHT_SIGNATURE,
+    layout::{Layout, Speaker},
     model::{format_tool_error, synthetic_call_id},
+    thoughts::Thoughts,
 };
 
 pub fn body(request: &Request, compat: &Compat) -> Value {
@@ -25,11 +31,7 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
         body.insert("stream_options".into(), json!({ "include_usage": true }));
     }
     if let Some(max) = request.output_cap(request.max_output_tokens) {
-        let key = match compat.max_tokens_field {
-            MaxTokensField::MaxCompletionTokens => "max_completion_tokens",
-            MaxTokensField::MaxTokens => "max_tokens",
-        };
-        body.insert(key.into(), json!(max));
+        body.insert(cap_field(compat).into(), json!(max));
     }
     if compat.supports_reasoning_effort
         && let Some(effort) = request.effort
@@ -54,11 +56,29 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
         messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
     }
     for message in &request.messages {
-        push_message(message, compat, &mut messages);
+        push_message(message, compat, None, &mut messages);
     }
     body.insert("messages".into(), Value::Array(messages));
 
-    let tools: Vec<Value> = request
+    let tools = tools(request);
+    if !tools.is_empty() {
+        body.insert("tools".into(), Value::Array(tools));
+    }
+    if compat.chat_anthropic_cache_control {
+        mark_cache_breakpoints(&mut body);
+    }
+    Value::Object(body)
+}
+
+fn cap_field(compat: &Compat) -> &'static str {
+    match compat.max_tokens_field {
+        MaxTokensField::MaxCompletionTokens => "max_completion_tokens",
+        MaxTokensField::MaxTokens => "max_tokens",
+    }
+}
+
+pub(crate) fn tools(request: &Request) -> Vec<Value> {
+    request
         .tools
         .iter()
         .map(|tool| {
@@ -67,14 +87,233 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
                 "function": { "name": tool.name, "description": tool.description, "parameters": tool.input_schema },
             })
         })
-        .collect();
+        .collect()
+}
+
+/// What a chat sends: [`body`] with everything [`Extras`] asks for that this server and model take.
+pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat, routing: &Routing, report_usage: bool) -> Value {
+    let mut body = Map::new();
+    body.insert("model".into(), json!(request.model));
+    body.insert("stream".into(), json!(true));
+    // OpenRouter always says what a reply used.
+    if report_usage && compat.supports_stream_options && !compat.openrouter {
+        body.insert("stream_options".into(), json!({ "include_usage": true }));
+    }
+    if let Some(max) = request.output_cap(request.max_output_tokens) {
+        body.insert(cap_field(compat).into(), json!(max));
+    }
+    if extras.replies > 1 {
+        body.insert("n".into(), json!(extras.replies));
+    }
+    put_sampling(request, extras, compat, "seed", &mut body);
+    put_reasoning(request, extras, compat, &mut body);
+    if compat.supports_prompt_cache_key
+        && let Some(session_id) = request.session_id.as_deref().filter(|id| !id.is_empty())
+    {
+        body.insert("prompt_cache_key".into(), json!(session_id));
+    }
+    if compat.openrouter {
+        put_routing(routing, &mut body);
+    }
+
+    body.insert("messages".into(), Value::Array(answer_messages(request, extras, compat)));
+    let tools = tools(request);
     if !tools.is_empty() {
         body.insert("tools".into(), Value::Array(tools));
     }
-    if compat.chat_anthropic_cache_control {
-        mark_cache_breakpoints(&mut body);
-    }
     Value::Object(body)
+}
+
+/// Shared with `mistral.rs`, which calls the seed something else.
+pub(crate) fn put_sampling(request: &Request, extras: &Extras, compat: &Compat, seed: &str, body: &mut Map<String, Value>) {
+    let sampling = extras.fitting(request, compat);
+    for (key, value) in [
+        ("temperature", sampling.temperature),
+        ("top_p", sampling.top_p),
+        ("frequency_penalty", sampling.frequency_penalty),
+        ("presence_penalty", sampling.presence_penalty),
+    ] {
+        if let Some(value) = value.and_then(number) {
+            body.insert(key.into(), value);
+        }
+    }
+    // An empty list is an error on several servers.
+    if !sampling.stop.is_empty() {
+        body.insert("stop".into(), json!(sampling.stop));
+    }
+    if let Some(value) = sampling.seed {
+        body.insert(seed.into(), json!(value));
+    }
+    // A plain server may refuse a field it doesn't know, so these go to the one that has them.
+    if compat.openrouter {
+        if let Some(top_k) = sampling.top_k {
+            body.insert("top_k".into(), json!(top_k));
+        }
+        for (key, value) in
+            [("min_p", sampling.min_p), ("top_a", sampling.top_a), ("repetition_penalty", sampling.repetition_penalty)]
+        {
+            if let Some(value) = value.and_then(number) {
+                body.insert(key.into(), value);
+            }
+        }
+    }
+}
+
+fn put_reasoning(request: &Request, extras: &Extras, compat: &Compat, body: &mut Map<String, Value>) {
+    let thinking = extras.thinking;
+    match compat.chat_reasoning {
+        ChatReasoning::Object => {
+            let mut reasoning = Map::new();
+            if let Some(shown) = thinking.shown {
+                reasoning.insert("exclude".into(), json!(!shown));
+            }
+            // Claude before 4.6 takes a budget, and OpenRouter would turn a level into one of its
+            // own that the reply's cap knows nothing about. Later models ignore a budget.
+            let budget = thinking.budget.filter(|_| compat.claude.is_some_and(|claude| !claude.takes_effort()));
+            let least_budget = compat.gemini.map_or(0, Gemini::least_budget);
+            if thinking.off {
+                match compat.least_effort() {
+                    Some(least) => reasoning.insert("effort".into(), json!(least.as_str())),
+                    None if least_budget > 0 => reasoning.insert("max_tokens".into(), json!(least_budget)),
+                    None => reasoning.insert("enabled".into(), json!(false)),
+                };
+            } else if let Some(budget) = budget {
+                reasoning.insert("max_tokens".into(), json!(budget));
+            } else if let Some(effort) = request.effort {
+                reasoning.insert("effort".into(), json!(effort.as_str()));
+            }
+            if !reasoning.is_empty() {
+                body.insert("reasoning".into(), Value::Object(reasoning));
+            }
+        }
+        // Google takes this or `reasoning_effort`, never both, and only this can show the thoughts.
+        ChatReasoning::Google => {
+            let mut config = Map::new();
+            if let Some(shown) = thinking.shown {
+                config.insert("include_thoughts".into(), json!(shown));
+            }
+            match compat.gemini_thinking {
+                GeminiThinking::Budget => {
+                    let budget = match request.effort {
+                        _ if thinking.off => compat.gemini.map(Gemini::least_budget),
+                        // What Google's own `reasoning_effort` buys on these models.
+                        Some(Effort::Minimal | Effort::Low) => Some(1_024),
+                        Some(Effort::Medium) => Some(8_192),
+                        Some(Effort::High | Effort::Xhigh | Effort::Max) => Some(24_576),
+                        None => None,
+                    };
+                    if let Some(budget) = budget {
+                        config.insert("thinking_budget".into(), json!(budget));
+                    }
+                }
+                GeminiThinking::Level => {
+                    let level = if thinking.off { compat.least_effort() } else { request.effort };
+                    if let Some(level) = level {
+                        config.insert("thinking_level".into(), json!(level.as_str()));
+                    }
+                }
+            }
+            if !config.is_empty() {
+                body.insert("extra_body".into(), json!({ "google": { "thinking_config": config } }));
+            }
+        }
+        kind if thinking.off => {
+            match kind {
+                _ if compat.least_effort().is_some() => {
+                    body.insert("reasoning_effort".into(), json!(compat.least_effort().map(Effort::as_str)))
+                }
+                ChatReasoning::EffortAndType => body.insert("thinking".into(), json!({ "type": "disabled" })),
+                ChatReasoning::EffortAndEnable => body.insert("enable_thinking".into(), json!(false)),
+                _ => body.insert("reasoning_effort".into(), json!("none")),
+            };
+        }
+        _ => {
+            if let Some(effort) = request.effort {
+                body.insert("reasoning_effort".into(), json!(effort.as_str()));
+            }
+        }
+    }
+}
+
+fn put_routing(routing: &Routing, body: &mut Map<String, Value>) {
+    let mut provider = Map::new();
+    if !routing.order.is_empty() {
+        provider.insert("order".into(), json!(routing.order));
+        provider.insert("allow_fallbacks".into(), json!(!routing.strict));
+    }
+    if !routing.quantizations.is_empty() {
+        provider.insert("quantizations".into(), json!(routing.quantizations));
+    }
+    if !provider.is_empty() {
+        body.insert("provider".into(), Value::Object(provider));
+    }
+    if routing.middle_out {
+        body.insert("transforms".into(), json!(["middle-out"]));
+    }
+}
+
+fn answer_messages(request: &Request, extras: &Extras, compat: &Compat) -> Vec<Value> {
+    // Claude reads the tools before the instructions, so a mark on those covers both.
+    let marks = compat.takes_cache_points(WireFormat::OpenaiChat);
+    let mut layout = Layout::new(request, extras, WireFormat::OpenaiChat, compat.places);
+    let source = Source::new(request, compat);
+    let mut messages = Vec::new();
+    let mut system: Vec<String> =
+        request.system.iter().filter(|part| !part.text.is_empty()).map(|part| part.text.clone()).collect();
+    // Claude and Google's models are given their instructions apart from the conversation, whatever
+    // it came in as.
+    if compat.claude.is_some() || compat.gemini.is_some() || compat.chat_joins_system {
+        layout.say_something();
+    }
+    let mut joined = 0;
+    if compat.chat_joins_system {
+        joined = layout.opening;
+        system.extend(layout.turns[..joined].iter().map(|turn| match turn.name {
+            Some(name) => format!("{name}: {}", turn.message.text()),
+            None => turn.message.text(),
+        }));
+    }
+    if !system.is_empty() {
+        messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
+        if let Some(keep) = layout.system.filter(|_| marks) {
+            mark_last_text(&mut messages[0], &keep.mark());
+        }
+    }
+    for turn in &layout.turns[joined..] {
+        let before = messages.len();
+        match turn.speaker {
+            Speaker::System => messages.push(json!({ "role": "system", "content": turn.message.text() })),
+            Speaker::User | Speaker::Assistant => push_message(&turn.message, compat, Some(&source), &mut messages),
+        }
+        let sent = &mut messages[before..];
+        if let Some(name) = turn.name {
+            for message in sent.iter_mut().filter(|message| message["role"] != "tool") {
+                message["name"] = json!(name);
+            }
+        }
+        if let Some(keep) = turn.keep.filter(|_| marks) {
+            // A message of tool results is several here. The mark goes at the very end.
+            let _ = sent.iter_mut().rev().any(|message| mark_last_text(message, &keep.mark()));
+        }
+    }
+    messages
+}
+
+/// Who wrote a reply: what a provider keeps in one is only ever sent back to where it came from.
+struct Source {
+    from: Value,
+    tools: bool,
+}
+
+impl Source {
+    fn new(request: &Request, compat: &Compat) -> Self {
+        Self { from: json!({ "host": compat.host, "model": request.model }), tools: !request.tools.is_empty() }
+    }
+
+    /// A chat begun before replies said where they came from is given the benefit of the doubt.
+    fn wrote(&self, value: &Value) -> bool {
+        value.get("from").is_none_or(|from| *from == self.from)
+    }
 }
 
 /// Anthropic's three prompt-cache breakpoints, as OpenRouter passes them through to Claude: the
@@ -119,14 +358,19 @@ fn mark_last_text(message: &mut Value, cache_control: &Value) -> bool {
     }
 }
 
-fn push_message(message: &Message, compat: &Compat, out: &mut Vec<Value>) {
+/// `source` is where the request is going, for one that minds who wrote the replies in it
+/// ([`answer_body`]).
+fn push_message(message: &Message, compat: &Compat, source: Option<&Source>, out: &mut Vec<Value>) {
     match message.role {
         Role::Assistant => {
             let text = message.text();
             let mut extra_by_call: HashMap<&str, &Value> = HashMap::new();
             let mut opaque_reasoning: Option<(&str, &str)> = None;
+            let mut reasoning_details: Option<&Value> = None;
             for block in &message.content {
-                if let Block::Opaque { format: WireFormat::OpenaiChat, value } = block {
+                if let Block::Opaque { format: WireFormat::OpenaiChat, value } = block
+                    && source.is_none_or(|source| source.wrote(value))
+                {
                     match value["type"].as_str() {
                         Some("tool_call_extra_content") => {
                             if let (Some(call_id), Some(extra)) =
@@ -142,14 +386,21 @@ fn push_message(message: &Message, compat: &Compat, out: &mut Vec<Value>) {
                                 opaque_reasoning = Some((field, reasoning));
                             }
                         }
+                        Some("reasoning_details") if source.is_some() => reasoning_details = value.get("details"),
                         _ => {}
                     }
                 }
             }
 
-            let reasoning: Option<(String, String)> = if compat.replay_reasoning_content {
+            let reasoning: Option<(String, Value)> = if let Some(details) = reasoning_details {
+                Some(("reasoning_details".to_string(), details.clone()))
+            } else if compat.replay_reasoning_content {
                 if let Some((field, reasoning)) = opaque_reasoning {
-                    Some((field.to_string(), reasoning.to_string()))
+                    Some((field.to_string(), json!(reasoning)))
+                } else if let Some(source) = source {
+                    // Never another model's thoughts: whose they were isn't known here.
+                    (compat.chat_needs_reasoning_with_tools && source.tools)
+                        .then(|| ("reasoning_content".to_string(), json!("")))
                 } else if let Some(default_field) = compat.default_reasoning_field {
                     let parts: Vec<&str> = message
                         .content
@@ -159,7 +410,7 @@ fn push_message(message: &Message, compat: &Compat, out: &mut Vec<Value>) {
                             _ => None,
                         })
                         .collect();
-                    (!parts.is_empty()).then(|| (default_field.to_string(), parts.join("\n\n")))
+                    (!parts.is_empty()).then(|| (default_field.to_string(), json!(parts.join("\n\n"))))
                 } else {
                     None
                 }
@@ -167,9 +418,11 @@ fn push_message(message: &Message, compat: &Compat, out: &mut Vec<Value>) {
                 None
             };
 
+            let unsigned = source.is_some() && compat.chat_signs_calls && extra_by_call.is_empty();
             let calls: Vec<Value> = message
                 .tool_uses()
-                .map(|(id, name, input)| {
+                .enumerate()
+                .map(|(at, (id, name, input))| {
                     let arguments = if input.is_object() { input.to_string() } else { "{}".to_string() };
                     let mut call =
                         json!({ "id": id, "type": "function", "function": { "name": name, "arguments": arguments } });
@@ -177,6 +430,9 @@ fn push_message(message: &Message, compat: &Compat, out: &mut Vec<Value>) {
                         && let Some(extra) = extra_by_call.get(id)
                     {
                         call["extra_content"] = (*extra).clone();
+                    } else if unsigned && at == 0 {
+                        // Of several calls made at once only the first is signed.
+                        call["extra_content"] = json!({ "google": { "thought_signature": SKIP_THOUGHT_SIGNATURE } });
                     }
                     call
                 })
@@ -186,7 +442,7 @@ fn push_message(message: &Message, compat: &Compat, out: &mut Vec<Value>) {
             }
             let mut entry = json!({ "role": "assistant", "content": if text.is_empty() { Value::Null } else { json!(text) } });
             if let Some((field, reasoning)) = reasoning {
-                entry[field] = json!(reasoning);
+                entry[field] = reasoning;
             }
             if !calls.is_empty() {
                 entry["tool_calls"] = Value::Array(calls);
@@ -280,6 +536,17 @@ pub struct Decoder {
     calls: BTreeMap<u64, Call>,
     finish: Option<String>,
     usage: Option<Usage>,
+    closely: Option<Closely>,
+}
+
+/// What a [`Reader`] keeps of each reply on top of the reply.
+#[derive(Default)]
+struct Closely {
+    thoughts: Thoughts,
+    /// OpenRouter's reasoning as it wants it back, signatures and all.
+    reasoning_details: Vec<Value>,
+    /// The word of the provider behind a router, which the router's own may smooth over.
+    native: Option<String>,
 }
 
 impl Decoder {
@@ -291,31 +558,27 @@ impl Decoder {
             return Err(LlmError::from_stream(&code, error["message"].as_str().unwrap_or_default()));
         }
         if let Some(usage) = data.get("usage").filter(|usage| usage.is_object()) {
-            let prompt = usage["prompt_tokens"].as_u64().unwrap_or(0);
-            // Reads: OpenAI and OpenRouter `prompt_tokens_details.cached_tokens`, DeepSeek
-            // `prompt_cache_hit_tokens`, Kimi a top-level `cached_tokens`. Writes: OpenRouter's
-            // `cache_write_tokens` (Claude). Both are part of `prompt_tokens`.
-            let cached = usage["prompt_tokens_details"]["cached_tokens"]
-                .as_u64()
-                .or_else(|| usage["prompt_cache_hit_tokens"].as_u64())
-                .or_else(|| usage["cached_tokens"].as_u64())
-                .unwrap_or(0);
-            let written = usage["prompt_tokens_details"]["cache_write_tokens"].as_u64().unwrap_or(0);
-            self.usage = Some(Usage {
-                input: prompt.saturating_sub(cached).saturating_sub(written),
-                output: usage["completion_tokens"].as_u64().unwrap_or(0),
-                cache_read: cached,
-                cache_write: written,
-            });
+            self.usage = Some(usage_of(usage));
         }
-        let choice = &data["choices"][0];
+        self.choice(&data["choices"][0], deltas);
+        Ok(())
+    }
+
+    /// One reply's part of an event.
+    fn choice(&mut self, choice: &Value, deltas: DeltaSink<'_>) {
         if let Some(finish) = choice["finish_reason"].as_str() {
             self.finish = Some(finish.to_string());
         }
-        let delta = &choice["delta"];
+        // A server that doesn't stream sends the whole reply as a `message`.
+        let delta = if self.closely.is_some() && !choice["delta"].is_object() { &choice["message"] } else { &choice["delta"] };
         if let Some(piece) = delta["content"].as_str().filter(|piece| !piece.is_empty()) {
-            self.text.push_str(piece);
-            deltas(Delta::Text(piece.to_string()));
+            match &mut self.closely {
+                Some(closely) => closely.thoughts.push(piece, sort(&mut self.text, &mut self.thinking, deltas)),
+                None => {
+                    self.text.push_str(piece);
+                    deltas(Delta::Text(piece.to_string()));
+                }
+            }
         } else if let Some(parts) = delta["content"].as_array() {
             decode_typed_content(parts, &mut self.text, &mut self.thinking, deltas);
         }
@@ -326,6 +589,18 @@ impl Decoder {
                 self.reasoning_field.get_or_insert_with(|| key.to_string());
                 self.thinking.push_str(piece);
                 deltas(Delta::Thinking(piece.to_string()));
+                // Some send the same words under two names.
+                if self.closely.is_some() {
+                    break;
+                }
+            }
+        }
+        if let Some(closely) = &mut self.closely {
+            if let Some(native) = choice["native_finish_reason"].as_str().filter(|reason| !reason.is_empty()) {
+                closely.native = Some(native.to_string());
+            }
+            for piece in delta["reasoning_details"].as_array().into_iter().flatten() {
+                merge_details(&mut closely.reasoning_details, piece);
             }
         }
         for call in delta["tool_calls"].as_array().into_iter().flatten() {
@@ -351,7 +626,6 @@ impl Decoder {
                 }
             }
         }
-        Ok(())
     }
 
     pub fn finish(self) -> Result<Response, LlmError> {
@@ -392,6 +666,201 @@ impl Decoder {
             other => StopReason::Other(other.to_string()),
         };
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage: self.usage })
+    }
+}
+
+/// Tokens as a `usage` object counts them. Reads: OpenAI and OpenRouter
+/// `prompt_tokens_details.cached_tokens`, DeepSeek `prompt_cache_hit_tokens`, Kimi a top-level
+/// `cached_tokens`. Writes: OpenRouter's `cache_write_tokens` (Claude). Both are part of
+/// `prompt_tokens`.
+fn usage_of(usage: &Value) -> Usage {
+    let prompt = usage["prompt_tokens"].as_u64().unwrap_or(0);
+    let cached = cached_tokens(usage).unwrap_or(0);
+    let written = usage["prompt_tokens_details"]["cache_write_tokens"].as_u64().unwrap_or(0);
+    Usage {
+        input: prompt.saturating_sub(cached).saturating_sub(written),
+        output: usage["completion_tokens"].as_u64().unwrap_or(0),
+        cache_read: cached,
+        cache_write: written,
+    }
+}
+
+fn cached_tokens(usage: &Value) -> Option<u64> {
+    usage["prompt_tokens_details"]["cached_tokens"]
+        .as_u64()
+        .or_else(|| usage["prompt_cache_hit_tokens"].as_u64())
+        .or_else(|| usage["cached_tokens"].as_u64())
+}
+
+/// Puts each stretch of a reply with the words or with the reasoning, and passes it on.
+fn sort<'a>(text: &'a mut String, thinking: &'a mut String, deltas: DeltaSink<'a>) -> impl FnMut(bool, &str) + 'a {
+    move |thought, piece| {
+        if thought {
+            thinking.push_str(piece);
+            deltas(Delta::Thinking(piece.to_string()));
+        } else {
+            text.push_str(piece);
+            deltas(Delta::Text(piece.to_string()));
+        }
+    }
+}
+
+/// Adds a piece of OpenRouter's `reasoning_details` to the item with its `index`. What is written
+/// bit by bit is joined up; anything else is whole each time, a signature above all.
+fn merge_details(items: &mut Vec<Value>, piece: &Value) {
+    let Some(fields) = piece.as_object() else { return };
+    let known = piece["index"].as_u64().and_then(|index| items.iter_mut().find(|item| item["index"].as_u64() == Some(index)));
+    let Some(item) = known else {
+        items.push(piece.clone());
+        return;
+    };
+    for (key, value) in fields {
+        match value {
+            Value::Null => {}
+            Value::String(more) if matches!(key.as_str(), "text" | "summary" | "data") => {
+                let so_far = item[key].as_str().unwrap_or_default();
+                item[key] = json!(format!("{so_far}{more}"));
+            }
+            value => item[key] = value.clone(),
+        }
+    }
+}
+
+/// Past any number of replies somebody would ask for at once.
+const MOST_REPLIES: u64 = 64;
+
+/// Reads the answer to [`answer_body`].
+pub struct Reader {
+    from: Value,
+    replies: BTreeMap<u64, Decoder>,
+    details: Details,
+    done: bool,
+}
+
+impl Reader {
+    pub fn new(request: &Request, compat: &Compat) -> Self {
+        Self {
+            from: Source::new(request, compat).from,
+            replies: BTreeMap::new(),
+            details: Details::default(),
+            done: false,
+        }
+    }
+
+    pub fn event(&mut self, data: &Value, deltas: DeltaSink<'_>) -> Result<(), LlmError> {
+        if let Some(error) = data.get("error").filter(|error| !error.is_null()) {
+            let code = crate::error::json_error_code(&error["type"])
+                .or_else(|| crate::error::json_error_code(&error["code"]))
+                .unwrap_or_default();
+            return Err(LlmError::from_stream(&code, &crate::error::told(data).unwrap_or_default()));
+        }
+        let details = &mut self.details;
+        for (kept, key) in [(&mut details.id, "id"), (&mut details.model, "model"), (&mut details.provider, "provider")] {
+            if let Some(value) = data[key].as_str().filter(|value| !value.is_empty()) {
+                *kept = Some(value.to_string());
+            }
+        }
+        if let Some(usage) = data.get("usage").filter(|usage| usage.is_object()) {
+            read_details(usage, details);
+        }
+        for choice in data["choices"].as_array().into_iter().flatten() {
+            let index = choice["index"].as_u64().filter(|index| *index < MOST_REPLIES).unwrap_or(0);
+            let reply = self
+                .replies
+                .entry(index)
+                .or_insert_with(|| Decoder { closely: Some(Closely::default()), ..Decoder::default() });
+            // Only the first is shown as it is written.
+            if index == 0 {
+                reply.choice(choice, deltas);
+                self.details.stop = reply.closely.as_ref().and_then(|closely| closely.native.clone()).or_else(|| reply.finish.clone());
+            } else {
+                reply.choice(choice, &|_| {});
+            }
+        }
+        Ok(())
+    }
+
+    /// The stream said it was over. Some servers say only that, and give no reason.
+    pub fn done(&mut self) {
+        self.done = true;
+    }
+
+    pub fn details(&self) -> &Details {
+        &self.details
+    }
+
+    pub fn finish(mut self, deltas: DeltaSink<'_>) -> Result<Answer, LlmError> {
+        let first = self.replies.remove(&0).unwrap_or_else(|| Decoder { closely: Some(Closely::default()), ..Decoder::default() });
+        let mut response = first.answer(self.done, &self.from, deltas)?;
+        response.usage = self.details.usage;
+        // One that failed or stayed empty is only missing: the reply on screen is whole.
+        let others = self
+            .replies
+            .into_values()
+            .filter_map(|reply| reply.answer(self.done, &self.from, &|_| {}).ok())
+            .filter(|reply| !reply.message.content.is_empty())
+            .collect();
+        Ok(Answer { response, others, details: self.details })
+    }
+}
+
+/// What a `usage` object says beyond the four counts.
+fn read_details(usage: &Value, details: &mut Details) {
+    let mut counts = usage_of(usage);
+    let mut reasoning = usage["completion_tokens_details"]["reasoning_tokens"].as_u64();
+    // Google's Chat Completions leaves a model's thoughts out of what it wrote: they show only in
+    // the total. They are paid for as output.
+    if let (Some(prompt), Some(completion), Some(total)) =
+        (usage["prompt_tokens"].as_u64(), usage["completion_tokens"].as_u64(), usage["total_tokens"].as_u64())
+    {
+        let unreported = total.saturating_sub(prompt).saturating_sub(completion);
+        if unreported > 0 {
+            counts.output += unreported;
+            reasoning = Some(reasoning.unwrap_or(0).max(unreported));
+        }
+    }
+    details.usage = Some(counts);
+    details.reasoning_tokens = reasoning.or(details.reasoning_tokens);
+    details.cache_reported |= cached_tokens(usage).is_some();
+    let dollars = |value: &Value| value.as_f64().filter(|amount| amount.is_finite() && *amount >= 0.0);
+    if let Some(cost) = dollars(&usage["cost"]) {
+        // With a person's own key OpenRouter's `cost` is only its fee, and the rest is beside it.
+        let upstream = if usage["is_byok"] == true { dollars(&usage["cost_details"]["upstream_inference_cost"]) } else { None };
+        details.cost = Some(cost + upstream.unwrap_or(0.0));
+    }
+}
+
+impl Decoder {
+    /// [`Decoder::finish`] for a [`Reader`].
+    fn answer(mut self, done: bool, from: &Value, deltas: DeltaSink<'_>) -> Result<Response, LlmError> {
+        let mut closely = self.closely.take().unwrap_or_default();
+        closely.thoughts.finish(sort(&mut self.text, &mut self.thinking, deltas));
+        if self.finish.is_none() && done {
+            self.finish = Some("stop".into());
+        }
+        let reason = self.finish.clone().unwrap_or_default();
+        // OpenRouter's word for a provider that fell over partway. What came before it is no answer.
+        if reason.eq_ignore_ascii_case("error") {
+            return Err(LlmError::new(ErrorKind::Unavailable, "The provider hit an error partway through the reply."));
+        }
+        let mut response = self.finish()?;
+        if crate::error::is_filter(&reason) || closely.native.as_deref().is_some_and(crate::error::is_filter) {
+            response.stop = StopReason::Refusal;
+        }
+        for block in &mut response.message.content {
+            if let Block::Opaque { value, .. } = block {
+                value["from"] = from.clone();
+            }
+        }
+        if !closely.reasoning_details.is_empty() {
+            // They hold the thought already, and a copy of it in plain words would be read twice.
+            let content = &mut response.message.content;
+            content.retain(|block| !matches!(block, Block::Opaque { value, .. } if value["type"] == "reasoning"));
+            let at = content.iter().take_while(|block| matches!(block, Block::Thinking { .. })).count();
+            let value = json!({ "type": "reasoning_details", "details": closely.reasoning_details, "from": from });
+            content.insert(at, Block::Opaque { format: WireFormat::OpenaiChat, value });
+        }
+        Ok(response)
     }
 }
 

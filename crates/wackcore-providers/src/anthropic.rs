@@ -1,16 +1,21 @@
 //! Anthropic's Messages API (`anthropic-version: 2026-10-21` on first-party adaptive models,
 //! `2023-06-01` on older budget-thinking models and third-party proxies).
 //!
-//! Sampling parameters are never sent: modern API versions reject them and extended thinking
-//! forbids non-default temperature. Reasoning adapts automatically between adaptive thinking
-//! (Claude 4.6+, 5.x) and budget-based thinking (Claude 3.7, 4, 4.1, 4.5, and non-Claude proxies).
+//! Reasoning adapts automatically between adaptive thinking (Claude 4.6+, 5.x) and budget-based
+//! thinking (Claude 3.7, 4, 4.1, 4.5, and non-Claude proxies). Sampling parameters are only sent
+//! when an app asks for them ([`answer_body`]) and the model still has them: modern API versions
+//! reject them and extended thinking forbids non-default temperature.
 
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    Answer, Block, Delta, DeltaSink, Details, Effort, Extras, Keep, LlmError, Message, Request, Response, Role, StopReason,
+    Usage, WireFormat,
     compat::{AnthropicThinking, Compat},
     error::ErrorKind,
+    extras::number,
+    generations::{Claude, Off},
+    layout::{Layout, Speaker},
 };
 
 pub const VERSION_MODERN: &str = "2026-10-21";
@@ -18,6 +23,9 @@ pub const VERSION_COMPAT: &str = "2023-06-01";
 const DEFAULT_MAX_TOKENS: u32 = 32_000;
 const MIN_BUDGET_TOKENS: u32 = 1_024;
 const SEARCH_TOOL: &str = "tool_search_tool_bm25_20251119";
+/// Said by the person when a conversation opens with the assistant, a greeting for one. The first
+/// message has to be theirs. SillyTavern uses the same words.
+const FIRST_WORDS: &str = "Let's get started.";
 
 /// Builds the request. `compat.anthropic_first_party` is true for Anthropic's own endpoint, which
 /// gets the newer request fields (automatic caching, eager tool input, tool search). A proxy or
@@ -47,24 +55,7 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
         body.insert("system".into(), Value::Array(system));
     }
 
-    let mut tools = Vec::new();
-    let mut any_deferred = false;
-    for tool in &request.tools {
-        let mut entry = json!({ "name": tool.name, "description": tool.description, "input_schema": tool.input_schema });
-        if first_party {
-            // Large inputs (a whole file) stream as they are written instead of arriving in one
-            // burst. The price is that the input is no longer validated for us: see `tool_input`.
-            entry["eager_input_streaming"] = json!(true);
-            if tool.deferred {
-                entry["defer_loading"] = json!(true);
-                any_deferred = true;
-            }
-        }
-        tools.push(entry);
-    }
-    if any_deferred {
-        tools.push(json!({ "type": SEARCH_TOOL, "name": "tool_search_tool_bm25" }));
-    }
+    let tools = tools(request, first_party);
     if !tools.is_empty() {
         body.insert("tools".into(), Value::Array(tools));
     }
@@ -83,18 +74,7 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
                 body.insert("output_config".into(), json!({ "effort": effort.as_str() }));
             }
             AnthropicThinking::Budget => {
-                let target = budget_for(effort);
-                // Small explicit caps (e.g. titles) still need max_tokens > budget_tokens when
-                // the model requires reasoning; raise up to the model's output ceiling.
-                if let Some(asked) = request.max_output_tokens
-                    && max_tokens <= MIN_BUDGET_TOKENS
-                {
-                    max_tokens = request
-                        .output_cap(Some(target.saturating_add(asked)))
-                        .unwrap_or(target.saturating_add(asked));
-                }
-                if max_tokens > MIN_BUDGET_TOKENS {
-                    let budget = target.min(max_tokens.saturating_sub(MIN_BUDGET_TOKENS)).max(MIN_BUDGET_TOKENS);
+                if let Some(budget) = budget_within(budget_for(effort), request, &mut max_tokens) {
                     body.insert("thinking".into(), json!({ "type": "enabled", "budget_tokens": budget }));
                 }
             }
@@ -113,6 +93,180 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
     }
     body.insert("messages".into(), Value::Array(messages));
     Value::Object(body)
+}
+
+fn tools(request: &Request, first_party: bool) -> Vec<Value> {
+    let mut tools = Vec::new();
+    let mut any_deferred = false;
+    for tool in &request.tools {
+        let mut entry = json!({ "name": tool.name, "description": tool.description, "input_schema": tool.input_schema });
+        if first_party {
+            // Large inputs (a whole file) stream as they are written instead of arriving in one
+            // burst. The price is that the input is no longer validated for us: see `tool_input`.
+            entry["eager_input_streaming"] = json!(true);
+            if tool.deferred {
+                entry["defer_loading"] = json!(true);
+                any_deferred = true;
+            }
+        }
+        tools.push(entry);
+    }
+    if any_deferred {
+        tools.push(json!({ "type": SEARCH_TOOL, "name": "tool_search_tool_bm25" }));
+    }
+    tools
+}
+
+/// `target` made to fit under the reply's cap, which covers the reasoning too. `None` when there
+/// is no room to reason at all.
+fn budget_within(target: u32, request: &Request, max_tokens: &mut u32) -> Option<u32> {
+    // Small explicit caps (e.g. titles) still need max_tokens > budget_tokens when
+    // the model requires reasoning; raise up to the model's output ceiling.
+    if let Some(asked) = request.max_output_tokens
+        && *max_tokens <= MIN_BUDGET_TOKENS
+    {
+        *max_tokens = request.output_cap(Some(target.saturating_add(asked))).unwrap_or(target.saturating_add(asked));
+    }
+    (*max_tokens > MIN_BUDGET_TOKENS)
+        .then(|| target.min(max_tokens.saturating_sub(MIN_BUDGET_TOKENS)).max(MIN_BUDGET_TOKENS))
+}
+
+/// The version for [`answer_body`]. The newer one refuses temperature and its kin on every
+/// model, and Claude 4.6 still takes them on the older one.
+pub fn answer_version(compat: &Compat) -> &'static str {
+    let without_samplers = compat.claude.is_some_and(|claude| !claude.takes_samplers());
+    if compat.anthropic_first_party && without_samplers { VERSION_MODERN } else { VERSION_COMPAT }
+}
+
+/// What a chat sends: [`body`] with everything [`Extras`] asks for that this model takes.
+pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value {
+    let first_party = compat.anthropic_first_party;
+    let mut layout = Layout::new(request, extras, WireFormat::AnthropicMessages, compat.places);
+    layout.say_something();
+    let (opening, turns) = layout.turns.split_at(layout.opening);
+
+    let mut body = Map::new();
+    body.insert("model".into(), json!(request.model));
+    let mut max_tokens = request
+        .output_cap(Some(request.max_output_tokens.unwrap_or(DEFAULT_MAX_TOKENS)))
+        .unwrap_or(DEFAULT_MAX_TOKENS);
+    body.insert("stream".into(), json!(true));
+
+    let words = |text: &str| json!({ "type": "text", "text": text });
+    let mut system: Vec<Value> =
+        request.system.iter().filter(|part| !part.text.trim().is_empty()).map(|part| words(&part.text)).collect();
+    if let (Some(keep), Some(last)) = (layout.system, system.last_mut()) {
+        last["cache_control"] = keep.mark();
+    }
+    for turn in opening {
+        let mut block = words(&turn.message.text());
+        if let Some(keep) = turn.keep {
+            block["cache_control"] = keep.mark();
+        }
+        system.push(block);
+    }
+
+    // Calls made by another provider may carry ids this one refuses (`ids.rs`).
+    let mut ids = crate::ids::CallIds::default();
+    let mut messages: Vec<Value> = Vec::new();
+    for turn in turns {
+        let said = turn.message.content.iter().filter(|block| !matches!(block, Block::Text { text } if text.trim().is_empty()));
+        let mut content: Vec<Value> = said.filter_map(|item| block(item, &mut ids)).collect();
+        if let Some(keep) = turn.keep {
+            mark(&mut content, keep);
+        }
+        let role = match turn.speaker {
+            Speaker::System => "system",
+            Speaker::User => "user",
+            Speaker::Assistant => "assistant",
+        };
+        if messages.is_empty() && role != "user" {
+            messages.push(json!({ "role": "user", "content": [words(FIRST_WORDS)] }));
+        }
+        messages.push(json!({ "role": role, "content": content }));
+    }
+    // A reply started for the model may not end in space.
+    if let Some(last) = messages.last_mut().filter(|last| last["role"] == "assistant")
+        && let Some(block) = last["content"].as_array_mut().and_then(|content| content.last_mut())
+        && let Some(text) = block["text"].as_str().map(|text| text.trim_end().to_string())
+    {
+        block["text"] = json!(text);
+    }
+
+    if !system.is_empty() {
+        body.insert("system".into(), Value::Array(system));
+    }
+    let tools = tools(request, first_party);
+    if !tools.is_empty() {
+        body.insert("tools".into(), Value::Array(tools));
+    }
+
+    let sampling = extras.fitting(request, compat);
+    for (key, value) in [("temperature", sampling.temperature), ("top_p", sampling.top_p)] {
+        if let Some(value) = value.and_then(number) {
+            body.insert(key.into(), value);
+        }
+    }
+    if let Some(top_k) = sampling.top_k {
+        body.insert("top_k".into(), json!(top_k));
+    }
+    let stop: Vec<&String> = sampling.stop.iter().filter(|text| !text.trim().is_empty()).collect();
+    if !stop.is_empty() {
+        body.insert("stop_sequences".into(), json!(stop));
+    }
+
+    let (thinking, effort) = thinking(request, extras, compat, &mut max_tokens);
+    if let Some(thinking) = thinking {
+        body.insert("thinking".into(), thinking);
+    }
+    if let Some(effort) = effort {
+        body.insert("output_config".into(), json!({ "effort": effort }));
+    }
+    body.insert("max_tokens".into(), json!(max_tokens));
+    body.insert("messages".into(), Value::Array(messages));
+    Value::Object(body)
+}
+
+/// Marks the end of a message for the cache. A thought can't carry a mark.
+fn mark(content: &mut [Value], keep: Keep) {
+    let carries = |block: &&mut Value| !matches!(block["type"].as_str(), Some("thinking" | "redacted_thinking"));
+    if let Some(last) = content.iter_mut().rev().find(carries) {
+        last["cache_control"] = keep.mark();
+    }
+}
+
+/// The `thinking` field and the effort beside it.
+fn thinking(request: &Request, extras: &Extras, compat: &Compat, max_tokens: &mut u32) -> (Option<Value>, Option<&'static str>) {
+    let asked = extras.thinking;
+    if asked.off {
+        return match compat.claude.map(Claude::off) {
+            Some(Off::Unasked) => (None, None),
+            Some(Off::Disabled) | None => (Some(json!({ "type": "disabled" })), None),
+            Some(Off::BetweenTools) => (Some(json!({ "type": "between_tools" })), None),
+            Some(Off::Never) => (None, Some("low")),
+        };
+    }
+    let adaptive = match compat.claude {
+        Some(claude) => claude.takes_effort(),
+        None => compat.anthropic_thinking == AnthropicThinking::Adaptive,
+    };
+    if !adaptive {
+        let target = asked.budget.or(request.effort.map(budget_for));
+        let budget = target.and_then(|target| budget_within(target, request, max_tokens));
+        return (budget.map(|budget| json!({ "type": "enabled", "budget_tokens": budget })), None);
+    }
+    // With no level it thinks as it would by itself, and only a model that does has thoughts to show.
+    let unasked = compat.claude.is_some_and(Claude::thinks_unasked);
+    if request.effort.is_none() && !(unasked && asked.shown.is_some()) {
+        return (None, None);
+    }
+    let mut thinking = json!({ "type": "adaptive" });
+    if let Some(shown) = asked.shown.filter(|_| compat.claude.is_some()) {
+        thinking["display"] = json!(if shown { "summarized" } else { "omitted" });
+    }
+    // Messages has no minimal effort: its lowest is low.
+    let effort = request.effort.map(|effort| if effort == Effort::Minimal { "low" } else { effort.as_str() });
+    (Some(thinking), effort)
 }
 
 fn budget_for(effort: Effort) -> u32 {
@@ -184,12 +338,18 @@ pub struct Decoder {
     blocks: Vec<Option<Partial>>,
     stop: Option<String>,
     usage: Option<Usage>,
+    details: Details,
 }
 
 impl Decoder {
     pub fn event(&mut self, data: &Value, deltas: DeltaSink<'_>) -> Result<(), LlmError> {
         match data["type"].as_str().unwrap_or_default() {
-            "message_start" => self.read_usage(&data["message"]["usage"]),
+            "message_start" => {
+                let message = &data["message"];
+                self.details.id = message["id"].as_str().map(str::to_string);
+                self.details.model = message["model"].as_str().map(str::to_string);
+                self.read_usage(&message["usage"]);
+            }
             "content_block_start" => {
                 let index = data["index"].as_u64().unwrap_or(0) as usize;
                 let start = &data["content_block"];
@@ -247,6 +407,7 @@ impl Decoder {
             "message_delta" => {
                 if let Some(stop) = data["delta"]["stop_reason"].as_str() {
                     self.stop = Some(stop.to_string());
+                    self.details.stop = self.stop.clone();
                 }
                 self.read_usage(&data["usage"]);
             }
@@ -277,6 +438,30 @@ impl Decoder {
         set(&mut current.output, "output_tokens");
         set(&mut current.cache_read, "cache_read_input_tokens");
         set(&mut current.cache_write, "cache_creation_input_tokens");
+        let details = &mut self.details;
+        details.usage = self.usage;
+        details.cache_reported |= usage["cache_read_input_tokens"].is_u64();
+        if let Some(tokens) = usage["cache_creation"]["ephemeral_1h_input_tokens"].as_u64() {
+            details.cache_write_hour = tokens;
+        }
+        if let Some(tokens) = usage["output_tokens_details"]["thinking_tokens"].as_u64() {
+            details.reasoning_tokens = Some(tokens);
+        }
+    }
+
+    pub fn details(&self) -> &Details {
+        &self.details
+    }
+
+    /// [`Decoder::finish`] with everything else the provider said.
+    pub fn answer(mut self) -> Result<Answer, LlmError> {
+        let details = std::mem::take(&mut self.details);
+        let mut response = self.finish()?;
+        // Cut short all the same, by the end of the model's window rather than the reply's cap.
+        if details.stop.as_deref() == Some("model_context_window_exceeded") {
+            response.stop = StopReason::MaxTokens;
+        }
+        Ok(Answer { response, others: Vec::new(), details })
     }
 
     pub fn finish(self) -> Result<Response, LlmError> {

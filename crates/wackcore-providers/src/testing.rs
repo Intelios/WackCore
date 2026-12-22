@@ -9,12 +9,14 @@ use std::{
 use async_trait::async_trait;
 use serde_json::Value;
 
-use crate::{Block, Delta, DeltaSink, LlmError, Message, Provider, Request, Response, Role, StopReason, Usage};
+use crate::{Answer, Arrivals, Block, Delta, DeltaSink, Extras, LlmError, Message, Provider, Request, Response, Role, StopReason, Usage};
 
 /// One scripted reply to one request.
 #[derive(Clone, Debug)]
 pub enum Step {
     Reply(Response),
+    /// A reply with everything a provider can say about one. [`Provider::stream`] gets the reply.
+    Answer(Box<Answer>),
     Fail(LlmError),
     /// Streams `text` as a delta, then never finishes: for tests that stop a run mid-reply.
     Hang { text: String },
@@ -29,6 +31,7 @@ pub enum Step {
 pub struct ScriptedProvider {
     steps: Arc<Mutex<VecDeque<Step>>>,
     requests: Arc<Mutex<Vec<Request>>>,
+    extras: Arc<Mutex<Vec<Option<Extras>>>>,
     native_tool_search: bool,
 }
 
@@ -46,13 +49,17 @@ impl ScriptedProvider {
     pub fn requests(&self) -> Vec<Request> {
         self.requests.lock().unwrap().clone()
     }
-}
 
-#[async_trait]
-impl Provider for ScriptedProvider {
-    async fn stream(&self, request: &Request, deltas: DeltaSink<'_>) -> Result<Response, LlmError> {
+    /// What each of them asked for on top. `None` for one made with [`Provider::stream`].
+    pub fn extras(&self) -> Vec<Option<Extras>> {
+        self.extras.lock().unwrap().clone()
+    }
+
+    async fn play(&self, request: &Request, extras: Option<&Extras>, arrivals: &dyn Arrivals) -> Result<Answer, LlmError> {
         self.requests.lock().unwrap().push(request.clone());
+        self.extras.lock().unwrap().push(extras.cloned());
         let step = self.steps.lock().unwrap().pop_front();
+        let deltas = |delta| arrivals.delta(delta);
         match step {
             None => panic!("the script ran out: the agent made a request the test did not expect"),
             Some(Step::Fail(error)) => Err(error),
@@ -72,8 +79,13 @@ impl Provider for ScriptedProvider {
                     tokio::time::sleep(Duration::from_secs(3600)).await;
                 }
             }
-            Some(Step::Reply(response)) => {
-                for block in &response.message.content {
+            Some(step @ (Step::Reply(_) | Step::Answer(_))) => {
+                let answer = match step {
+                    Step::Answer(answer) => *answer,
+                    Step::Reply(response) => response.into(),
+                    _ => unreachable!("matched above"),
+                };
+                for block in &answer.response.message.content {
                     match block {
                         Block::Text { text } => deltas(Delta::Text(text.clone())),
                         Block::Thinking { text, .. } => deltas(Delta::Thinking(text.clone())),
@@ -84,9 +96,21 @@ impl Provider for ScriptedProvider {
                         _ => {}
                     }
                 }
-                Ok(response)
+                arrivals.details(&answer.details);
+                Ok(answer)
             }
         }
+    }
+}
+
+#[async_trait]
+impl Provider for ScriptedProvider {
+    async fn stream(&self, request: &Request, deltas: DeltaSink<'_>) -> Result<Response, LlmError> {
+        Ok(self.play(request, None, &|delta| deltas(delta)).await?.response)
+    }
+
+    async fn answer(&self, request: &Request, extras: &Extras, arrivals: &dyn Arrivals) -> Result<Answer, LlmError> {
+        self.play(request, Some(extras), arrivals).await
     }
 
     fn native_tool_search(&self) -> bool {

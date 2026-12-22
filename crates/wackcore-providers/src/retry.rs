@@ -8,11 +8,11 @@
 use std::{
     collections::hash_map::RandomState,
     hash::{BuildHasher, Hasher},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use crate::{Delta, DeltaSink, LlmError, Provider, Request, Response};
+use crate::{Answer, Arrivals, Delta, DeltaSink, Details, Extras, LlmError, Provider, Request, Response};
 
 /// Total attempts before giving up: one initial request plus five automatic retries.
 pub const MAX_ATTEMPTS: u32 = 6;
@@ -67,38 +67,98 @@ pub async fn stream_with_retry_opts(
     max_attempts: u32,
     wake: Option<&tokio::sync::Notify>,
 ) -> Result<Response, LlmError> {
+    let attempt = move || async move {
+        let arrivals = |delta| deltas(delta);
+        let watched = Watched::new(&arrivals);
+        let outcome = provider.stream(request, &|delta| watched.delta(delta)).await;
+        (outcome, watched.delivered())
+    };
+    retrying(attempt, notify, max_attempts, wake).await
+}
+
+/// [`stream_with_retry_opts`] for [`Provider::answer`].
+pub async fn answer_with_retry(
+    provider: &dyn Provider,
+    request: &Request,
+    extras: &Extras,
+    arrivals: &dyn Arrivals,
+    notify: &(dyn Fn(RetryNotice) + Send + Sync),
+    max_attempts: u32,
+    wake: Option<&tokio::sync::Notify>,
+) -> Result<Answer, LlmError> {
+    let attempt = move || async move {
+        let watched = Watched::new(arrivals);
+        let outcome = provider.answer(request, extras, &watched).await;
+        (outcome, watched.delivered())
+    };
+    retrying(attempt, notify, max_attempts, wake).await
+}
+
+/// Passes a reply on, and remembers whether any of it came.
+struct Watched<'a> {
+    arrivals: &'a dyn Arrivals,
+    delivered: AtomicBool,
+}
+
+impl<'a> Watched<'a> {
+    fn new(arrivals: &'a dyn Arrivals) -> Self {
+        Self { arrivals, delivered: AtomicBool::new(false) }
+    }
+
+    fn delivered(&self) -> bool {
+        self.delivered.load(Ordering::Relaxed)
+    }
+}
+
+impl Arrivals for Watched<'_> {
+    fn delta(&self, delta: Delta) {
+        self.delivered.store(true, Ordering::Relaxed);
+        self.arrivals.delta(delta);
+    }
+
+    fn details(&self, details: &Details) {
+        self.arrivals.details(details);
+    }
+}
+
+/// Sends a request until it is answered. `attempt` sends it once, and says how that went and
+/// whether any of the reply got through.
+async fn retrying<T, Sent>(
+    attempt: impl Fn() -> Sent,
+    notify: &(dyn Fn(RetryNotice) + Send + Sync),
+    max_attempts: u32,
+    wake: Option<&tokio::sync::Notify>,
+) -> Result<T, LlmError>
+where
+    Sent: Future<Output = (Result<T, LlmError>, bool)>,
+{
     let max_attempts = max_attempts.max(1);
-    let mut attempt = 1;
+    let mut tries = 1;
     loop {
-        let delivered = std::sync::atomic::AtomicBool::new(false);
-        let watch = |delta: Delta| {
-            delivered.store(true, Ordering::Relaxed);
-            deltas(delta);
+        let (outcome, delivered) = attempt().await;
+        let error = match outcome {
+            Ok(answer) => return Ok(answer),
+            Err(error) => error,
         };
-        match provider.stream(request, &watch).await {
-            Ok(response) => return Ok(response),
-            Err(error) => {
-                let delivered = delivered.load(Ordering::Relaxed);
-                if !error.retryable() || delivered || attempt >= max_attempts {
-                    return Err(error);
-                }
-                let wait = next_wait(attempt, error.retry_after);
-                attempt += 1;
-                if let Some(wake) = wake {
-                    let woken = wake.notified();
-                    tokio::pin!(woken);
-                    woken.as_mut().enable();
-                    notify(RetryNotice { attempt, max_attempts, wait, reason: error.message });
-                    tokio::select! {
-                        biased;
-                        () = woken => {}
-                        () = tokio::time::sleep(wait) => {}
-                    }
-                } else {
-                    notify(RetryNotice { attempt, max_attempts, wait, reason: error.message });
-                    tokio::time::sleep(wait).await;
-                }
+        if !error.retryable() || delivered || tries >= max_attempts {
+            return Err(error);
+        }
+        let wait = next_wait(tries, error.retry_after);
+        tries += 1;
+        let notice = RetryNotice { attempt: tries, max_attempts, wait, reason: error.message };
+        if let Some(wake) = wake {
+            let woken = wake.notified();
+            tokio::pin!(woken);
+            woken.as_mut().enable();
+            notify(notice);
+            tokio::select! {
+                biased;
+                () = woken => {}
+                () = tokio::time::sleep(wait) => {}
             }
+        } else {
+            notify(notice);
+            tokio::time::sleep(wait).await;
         }
     }
 }
@@ -141,7 +201,13 @@ fn jitter_unit() -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+    use crate::{
+        Cache, ErrorKind, Keep,
+        testing::{ScriptedProvider, Step, say},
+    };
 
     #[test]
     fn base_waits_ramp_up_progressively_and_jitter_stays_within_bounds() {
@@ -169,6 +235,35 @@ mod tests {
         let spread = retry_after_with_jitter(Duration::from_secs(2), 0.5);
         assert!(spread >= Duration::from_secs(2) && spread <= Duration::from_millis(2250));
         assert_eq!(retry_after_with_jitter(Duration::from_secs(120), 0.9), LONGEST_WAIT);
+    }
+
+    /// Both ways of asking go through the same loop: what follows holds for either.
+    #[tokio::test]
+    async fn a_reply_is_asked_for_again_until_some_of_it_has_come() {
+        let busy = || LlmError { retry_after: Some(Duration::ZERO), ..LlmError::new(ErrorKind::Unavailable, "Overloaded") };
+        let request = Request::new("some-model");
+        let extras = Extras::default().cache(Cache::Automatic(Keep::Hour));
+
+        let provider = ScriptedProvider::new([Step::Fail(busy()), Step::Fail(busy()), say("Hello.")]);
+        let notices = Mutex::new(Vec::new());
+        let notify = |notice: RetryNotice| notices.lock().unwrap().push((notice.attempt, notice.reason));
+        let answer = answer_with_retry(&provider, &request, &extras, &|_| {}, &notify, MAX_ATTEMPTS, None).await.unwrap();
+        assert_eq!(answer.response.message.text(), "Hello.");
+        assert_eq!(*notices.lock().unwrap(), [(2, "Overloaded".to_string()), (3, "Overloaded".to_string())]);
+        assert_eq!(provider.extras(), vec![Some(extras.clone()); 3], "asked for the same way each time");
+
+        // Once some of it is on screen, asking again would write it twice.
+        let provider = ScriptedProvider::new([Step::FailAfter { text: "Hel".into(), error: busy() }, say("Hello.")]);
+        let error = answer_with_retry(&provider, &request, &extras, &|_| {}, &|_| {}, MAX_ATTEMPTS, None).await.unwrap_err();
+        assert_eq!((error, provider.requests().len()), (busy(), 1));
+
+        let provider = ScriptedProvider::new([Step::Fail(LlmError::new(ErrorKind::Invalid, "No such model")), say("Hello.")]);
+        assert!(answer_with_retry(&provider, &request, &extras, &|_| {}, &|_| {}, MAX_ATTEMPTS, None).await.is_err());
+        assert_eq!(provider.requests().len(), 1);
+
+        let provider = ScriptedProvider::new([Step::Fail(busy()), say("Hello.")]);
+        assert_eq!(stream_with_retry(&provider, &request, &|_| {}, &|_| {}).await.unwrap().message.text(), "Hello.");
+        assert_eq!(provider.extras(), [None, None]);
     }
 
     #[test]
