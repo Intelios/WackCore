@@ -134,7 +134,7 @@ fn speaks(message: &Message, format: WireFormat) -> bool {
 }
 
 /// The message with who said it in front, for a format with no other way to say so.
-fn signed(message: &Message, name: &str) -> Message {
+pub(crate) fn signed(message: &Message, name: &str) -> Message {
     let mut message = message.clone();
     let first = message.content.iter_mut().find_map(|block| match block {
         Block::Text { text } if !text.is_empty() => Some(text),

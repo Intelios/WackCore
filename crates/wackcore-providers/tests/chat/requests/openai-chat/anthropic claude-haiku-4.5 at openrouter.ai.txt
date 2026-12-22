@@ -41,21 +41,23 @@ content-type: application/json
     },
     {
       "role": "system",
-      "content": "Is anyone there?",
-      "name": "example_user"
+      "content": "example_user: Is anyone there?"
     },
     {
       "role": "system",
       "content": [
         {
           "type": "text",
-          "text": "Mind the third step.",
+          "text": "example_assistant: Mind the third step.",
           "cache_control": {
             "type": "ephemeral"
           }
         }
-      ],
-      "name": "example_assistant"
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Let's get started."
     },
     {
       "role": "assistant",
@@ -78,12 +80,12 @@ content-type: application/json
           "cache_control": {
             "type": "ephemeral"
           }
+        },
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
         }
       ]
-    },
-    {
-      "role": "user",
-      "content": "[The storm is an hour away.]"
     },
     {
       "role": "assistant",
@@ -91,11 +93,16 @@ content-type: application/json
     },
     {
       "role": "user",
-      "content": "\"Where, then?\""
-    },
-    {
-      "role": "user",
-      "content": "[Stay in the scene.]"
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        },
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
     }
   ]
 }
@@ -135,21 +142,23 @@ content-type: application/json
     },
     {
       "role": "system",
-      "content": "Is anyone there?",
-      "name": "example_user"
+      "content": "example_user: Is anyone there?"
     },
     {
       "role": "system",
       "content": [
         {
           "type": "text",
-          "text": "Mind the third step.",
+          "text": "example_assistant: Mind the third step.",
           "cache_control": {
             "type": "ephemeral"
           }
         }
-      ],
-      "name": "example_assistant"
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Let's get started."
     },
     {
       "role": "assistant",
@@ -172,12 +181,12 @@ content-type: application/json
           "cache_control": {
             "type": "ephemeral"
           }
+        },
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
         }
       ]
-    },
-    {
-      "role": "user",
-      "content": "[The storm is an hour away.]"
     },
     {
       "role": "assistant",
@@ -185,11 +194,16 @@ content-type: application/json
     },
     {
       "role": "user",
-      "content": "\"Where, then?\""
-    },
-    {
-      "role": "user",
-      "content": "[Stay in the scene.]"
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        },
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
     }
   ]
 }
@@ -229,21 +243,23 @@ content-type: application/json
     },
     {
       "role": "system",
-      "content": "Is anyone there?",
-      "name": "example_user"
+      "content": "example_user: Is anyone there?"
     },
     {
       "role": "system",
       "content": [
         {
           "type": "text",
-          "text": "Mind the third step.",
+          "text": "example_assistant: Mind the third step.",
           "cache_control": {
             "type": "ephemeral"
           }
         }
-      ],
-      "name": "example_assistant"
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Let's get started."
     },
     {
       "role": "assistant",
@@ -266,12 +282,12 @@ content-type: application/json
           "cache_control": {
             "type": "ephemeral"
           }
+        },
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
         }
       ]
-    },
-    {
-      "role": "user",
-      "content": "[The storm is an hour away.]"
     },
     {
       "role": "assistant",
@@ -279,11 +295,16 @@ content-type: application/json
     },
     {
       "role": "user",
-      "content": "\"Where, then?\""
-    },
-    {
-      "role": "user",
-      "content": "[Stay in the scene.]"
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        },
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
     }
   ]
 }
@@ -333,21 +354,23 @@ content-type: application/json
     },
     {
       "role": "system",
-      "content": "Is anyone there?",
-      "name": "example_user"
+      "content": "example_user: Is anyone there?"
     },
     {
       "role": "system",
       "content": [
         {
           "type": "text",
-          "text": "Mind the third step.",
+          "text": "example_assistant: Mind the third step.",
           "cache_control": {
             "type": "ephemeral"
           }
         }
-      ],
-      "name": "example_assistant"
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Let's get started."
     },
     {
       "role": "assistant",
@@ -370,12 +393,12 @@ content-type: application/json
           "cache_control": {
             "type": "ephemeral"
           }
+        },
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
         }
       ]
-    },
-    {
-      "role": "user",
-      "content": "[The storm is an hour away.]"
     },
     {
       "role": "assistant",
@@ -383,11 +406,16 @@ content-type: application/json
     },
     {
       "role": "user",
-      "content": "\"Where, then?\""
-    },
-    {
-      "role": "user",
-      "content": "[Stay in the scene.]"
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        },
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
     }
   ]
 }
@@ -425,21 +453,23 @@ content-type: application/json
     },
     {
       "role": "system",
-      "content": "Is anyone there?",
-      "name": "example_user"
+      "content": "example_user: Is anyone there?"
     },
     {
       "role": "system",
       "content": [
         {
           "type": "text",
-          "text": "Mind the third step.",
+          "text": "example_assistant: Mind the third step.",
           "cache_control": {
             "type": "ephemeral"
           }
         }
-      ],
-      "name": "example_assistant"
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Let's get started."
     },
     {
       "role": "assistant",
@@ -462,12 +492,12 @@ content-type: application/json
           "cache_control": {
             "type": "ephemeral"
           }
+        },
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
         }
       ]
-    },
-    {
-      "role": "user",
-      "content": "[The storm is an hour away.]"
     },
     {
       "role": "assistant",
@@ -475,11 +505,16 @@ content-type: application/json
     },
     {
       "role": "user",
-      "content": "\"Where, then?\""
-    },
-    {
-      "role": "user",
-      "content": "[Stay in the scene.]"
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        },
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
     }
   ]
 }

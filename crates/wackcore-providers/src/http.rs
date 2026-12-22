@@ -556,35 +556,46 @@ impl Provider for HttpProvider {
             return Ok(self.stream(request, &|delta| arrivals.delta(delta)).await?.into());
         }
         let compat = self.compat(&request.model);
-        let mut call = self.call(request, &compat, anthropic::answer_version(&compat))?;
-        if compat.openrouter {
-            // Keeps a conversation with the provider that holds its cache.
-            if let Some(id) = request.session_id.as_deref().filter(|id| (1..=256).contains(&id.len()))
-                && let Ok(id) = HeaderValue::from_str(id)
-            {
-                call = call.header("x-session-id", id);
+        let mut body = self.body(request, extras);
+        let reply = loop {
+            let mut call = self.call(request, &compat, anthropic::answer_version(&compat))?;
+            if compat.openrouter {
+                // Keeps a conversation with the provider that holds its cache.
+                if let Some(id) = request.session_id.as_deref().filter(|id| (1..=256).contains(&id.len()))
+                    && let Ok(id) = HeaderValue::from_str(id)
+                {
+                    call = call.header("x-session-id", id);
+                }
+                if let Some(site) = self.app.web_address() {
+                    call = call.header("http-referer", site).header("x-title", title(self.app.name()));
+                }
             }
-            if let Some(site) = self.app.web_address() {
-                call = call.header("http-referer", site).header("x-title", title(self.app.name()));
-            }
-        }
-        let reply = self.execute(call.json(&self.body(request, extras))).await.map_err(|error| self.fail(network(error)))?;
+            let reply = self.execute(call.json(&body)).await.map_err(|error| self.fail(network(error)))?;
 
-        let status = reply.status();
-        if status.is_redirection() {
-            return Err(self.fail(moved(&self.app, &reply)));
-        }
-        if !status.is_success() {
+            let status = reply.status();
+            if status.is_redirection() {
+                return Err(self.fail(moved(&self.app, &reply)));
+            }
+            if status.is_success() {
+                break reply;
+            }
             let retry_after = parse_retry_after(reply.headers(), SystemTime::now());
             let text = reply.text().await.unwrap_or_default();
             let told = serde_json::from_str(&text).ok().and_then(|body| crate::error::told(&body));
+            let told = told.unwrap_or_else(|| error_detail(&text));
+            if status == reqwest::StatusCode::PAYMENT_REQUIRED
+                && self.format == WireFormat::OpenaiChat
+                && ask_for_less(&mut body, chat::cap_field(&compat), &told)
+            {
+                continue;
+            }
             return Err(self.fail(LlmError::from_status_with_code(
                 status.as_u16(),
                 error_code(&text).as_deref(),
-                &told.unwrap_or_else(|| error_detail(&text)),
+                &told,
                 retry_after,
             )));
-        }
+        };
 
         let mut reader = Reader::new(self.format, request, &compat);
         let mut known = Details::default();
@@ -957,6 +968,25 @@ pub(crate) fn same_origin_redirects() -> reqwest::redirect::Policy {
     })
 }
 
+/// The shortest reply worth asking for when an account can't cover a longer one, in tokens.
+const WORTHWHILE: u64 = 4_000;
+
+/// OpenRouter refuses a request when the account can't cover the longest reply there could be, which
+/// costs a hundred times what a real one does, and says how long a reply it does cover. This asks
+/// for that one, so that nothing but the money is a limit. False when there is no point to it.
+fn ask_for_less(body: &mut Value, field: &str, told: &str) -> bool {
+    let Some((_, rest)) = told.split_once("can only afford ") else { return false };
+    let number: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    let Ok(covered) = number.parse::<u64>() else { return false };
+    // Thinking that is bought by the token comes out of it too.
+    let bought = body["reasoning"]["max_tokens"].as_u64().unwrap_or(0);
+    if covered < bought + WORTHWHILE || body[field].as_u64().is_some_and(|asked| asked <= covered) {
+        return false;
+    }
+    body[field] = Value::from(covered);
+    true
+}
+
 /// A redirect that was not followed: to another host, or one too many.
 fn moved(app: &AppIdentity, reply: &reqwest::Response) -> LlmError {
     let to = reply
@@ -1029,7 +1059,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::{Message, StopReason, stream_with_retry, testing};
+    use crate::{Delta, Message, StopReason, stream_with_retry, testing};
 
     /// A one-file HTTP server: answers each connection with the next canned reply and keeps what
     /// it was sent.
@@ -1306,6 +1336,35 @@ mod tests {
         let m = seen[1].to_ascii_lowercase();
         assert!(m.starts_with("post /v1/chat/completions "));
         assert!(m.contains("authorization: bearer m-key"));
+    }
+
+    /// As OpenRouter said it to an account with $1.61 left.
+    #[tokio::test]
+    async fn an_account_that_runs_low_is_asked_for_what_it_covers() {
+        let refusal = |covered: u32| {
+            let body = format!(
+                "{{\"error\":{{\"message\":\"This request requires more credits, or fewer max_tokens. You requested up to 128000 tokens, but can only afford {covered}. To increase, visit https://openrouter.ai/settings/credits and add more credits\",\"code\":402}}}}"
+            );
+            format!("HTTP/1.1 402 Payment Required\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+        };
+        let request = || Request { model: "anthropic/claude-opus-5.6".into(), output_limit: Some(128_000), ..request() };
+        let asked = |seen: &std::sync::Mutex<Vec<String>>| -> Vec<Value> {
+            let body = |request: &String| serde_json::from_str::<Value>(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+            seen.lock().unwrap().iter().map(|request| body(request)["max_tokens"].clone()).collect()
+        };
+
+        let (address, seen) = serve(vec![refusal(80_472), sse(CHAT_REPLY)]).await;
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "key").unwrap();
+        let answer = provider.answer(&request(), &Extras::default(), &|_: Delta| {}).await.unwrap();
+        assert_eq!(answer.response.message.text(), "Hello");
+        assert_eq!(asked(&seen), [128_000, 80_472]);
+
+        // Too little for a reply worth having, so the person is told instead.
+        let (address, seen) = serve(vec![refusal(900)]).await;
+        let provider = HttpProvider::new(&testing::app(), WireFormat::OpenaiChat, &address, "key").unwrap();
+        let error = provider.answer(&request(), &Extras::default(), &|_: Delta| {}).await.unwrap_err();
+        assert!(error.message.contains("can only afford 900") && !error.retryable(), "{error}");
+        assert_eq!(asked(&seen), [128_000]);
     }
 
     #[tokio::test]

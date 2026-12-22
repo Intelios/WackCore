@@ -25,7 +25,7 @@ const MIN_BUDGET_TOKENS: u32 = 1_024;
 const SEARCH_TOOL: &str = "tool_search_tool_bm25_20251119";
 /// Said by the person when a conversation opens with the assistant, a greeting for one. The first
 /// message has to be theirs. SillyTavern uses the same words.
-const FIRST_WORDS: &str = "Let's get started.";
+pub(crate) const FIRST_WORDS: &str = "Let's get started.";
 
 /// Builds the request. `compat.anthropic_first_party` is true for Anthropic's own endpoint, which
 /// gets the newer request fields (automatic caching, eager tool input, tool search). A proxy or

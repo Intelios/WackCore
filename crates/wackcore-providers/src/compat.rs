@@ -99,6 +99,10 @@ pub struct Compat {
     pub xai: bool,
     /// Where a system message inside the conversation may stand as one.
     pub places: Places,
+    /// Whether a reply is stopped before the model would have to, unless the request names a number.
+    /// Claude's maker insists on one, so whoever passes a request on to it makes one up: OpenRouter
+    /// half of what the model can write, others far less. DeepSeek stops at 8,000 tokens of 384,000.
+    pub chat_stops_early: bool,
     /// Google's Chat Completions keeps only the last system message it is sent, so the ones that
     /// open a conversation go as one.
     pub chat_joins_system: bool,
@@ -217,6 +221,7 @@ impl Compat {
             supports_prompt_cache_key,
             opencode_headers,
             chat_needs_reasoning_with_tools: host == "api.deepseek.com",
+            chat_stops_early: claude.is_some() || host == "api.deepseek.com",
             host,
             claude,
             gemini,

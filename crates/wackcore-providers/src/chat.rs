@@ -12,13 +12,13 @@ use serde_json::{Map, Value, json};
 use crate::{
     Answer, Block, Delta, DeltaSink, Details, Effort, Extras, LlmError, Message, Request, Response, Role, Routing, StopReason,
     Usage, WireFormat,
-    anthropic::tool_input,
+    anthropic::{FIRST_WORDS, tool_input},
     compat::{ChatReasoning, Compat, GeminiThinking, MaxTokensField},
     error::ErrorKind,
     extras::number,
     generations::Gemini,
     google::SKIP_THOUGHT_SIGNATURE,
-    layout::{Layout, Speaker},
+    layout::{Layout, Speaker, signed},
     model::{format_tool_error, synthetic_call_id},
     thoughts::Thoughts,
 };
@@ -70,7 +70,7 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
     Value::Object(body)
 }
 
-fn cap_field(compat: &Compat) -> &'static str {
+pub(crate) fn cap_field(compat: &Compat) -> &'static str {
     match compat.max_tokens_field {
         MaxTokensField::MaxCompletionTokens => "max_completion_tokens",
         MaxTokensField::MaxTokens => "max_tokens",
@@ -99,7 +99,8 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat, routing:
     if report_usage && compat.supports_stream_options && !compat.openrouter {
         body.insert("stream_options".into(), json!({ "include_usage": true }));
     }
-    if let Some(max) = request.output_cap(request.max_output_tokens) {
+    let most = request.output_limit.filter(|_| compat.chat_stops_early);
+    if let Some(max) = request.output_cap(request.max_output_tokens).or(most) {
         body.insert(cap_field(compat).into(), json!(max));
     }
     if extras.replies > 1 && !(compat.openai && compat.gpt.is_some_and(|gpt| !gpt.takes_several())) {
@@ -254,9 +255,13 @@ fn put_routing(routing: &Routing, body: &mut Map<String, Value>) {
     }
 }
 
+/// OpenRouter puts a chat into Claude's own format on the way, and has ways of its own to do it. It
+/// writes a name in front of every part of a message, moves a chat's first message into the
+/// instructions when it isn't the person's, and runs neighbours together ([`join_last`]). So all
+/// of that is done here, as it is for that format, and nothing is left for it to do.
 fn answer_messages(request: &Request, extras: &Extras, compat: &Compat) -> Vec<Value> {
     // Claude reads the tools before the instructions, so a mark on those covers both.
-    let marks = compat.takes_cache_points(WireFormat::OpenaiChat);
+    let claude = compat.takes_cache_points(WireFormat::OpenaiChat);
     let mut layout = Layout::new(request, extras, WireFormat::OpenaiChat, compat.places);
     let source = Source::new(request, compat);
     let mut messages = Vec::new();
@@ -277,28 +282,65 @@ fn answer_messages(request: &Request, extras: &Extras, compat: &Compat) -> Vec<V
     }
     if !system.is_empty() {
         messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
-        if let Some(keep) = layout.system.filter(|_| marks) {
+        if let Some(keep) = layout.system.filter(|_| claude) {
             mark_last_text(&mut messages[0], &keep.mark());
         }
     }
-    for turn in &layout.turns[joined..] {
+    for (at, turn) in layout.turns.iter().enumerate().skip(joined) {
+        if claude && at == layout.opening && turn.speaker == Speaker::Assistant {
+            messages.push(json!({ "role": "user", "content": FIRST_WORDS }));
+        }
         let before = messages.len();
+        let message = match turn.name {
+            Some(name) if claude => &signed(&turn.message, name),
+            _ => &*turn.message,
+        };
         match turn.speaker {
-            Speaker::System => messages.push(json!({ "role": "system", "content": turn.message.text() })),
-            Speaker::User | Speaker::Assistant => push_message(&turn.message, compat, Some(&source), &mut messages),
+            Speaker::System => messages.push(json!({ "role": "system", "content": message.text() })),
+            Speaker::User | Speaker::Assistant => push_message(message, compat, Some(&source), &mut messages),
         }
         let sent = &mut messages[before..];
-        if let Some(name) = turn.name {
+        if let Some(name) = turn.name.filter(|_| !claude) {
             for message in sent.iter_mut().filter(|message| message["role"] != "tool") {
                 message["name"] = json!(name);
             }
         }
-        if let Some(keep) = turn.keep.filter(|_| marks) {
+        if let Some(keep) = turn.keep.filter(|_| claude) {
             // A message of tool results is several here. The mark goes at the very end.
             let _ = sent.iter_mut().rev().any(|message| mark_last_text(message, &keep.mark()));
         }
+        if claude && messages.len() == before + 1 {
+            join_last(&mut messages);
+        }
     }
     messages
+}
+
+/// Makes the last message part of the one before it, when both are only words from one speaker.
+///
+/// Claude reads neighbours as one message anyway. OpenRouter runs their words together too, except
+/// where it finds a cache mark. Marks move along with a chat, so the same words came out in another
+/// shape the turn after, and everything behind them had to be paid for again.
+fn join_last(messages: &mut Vec<Value>) {
+    let words = |message: &Value| {
+        let known = |(key, value): (&String, &Value)| match key.as_str() {
+            "content" => value.is_string() || value.is_array(),
+            key => key == "role",
+        };
+        message["role"] != "system" && message["role"] != "tool" && message.as_object().is_some_and(|all| all.iter().all(known))
+    };
+    let Some([before, last]) = messages.last_chunk_mut() else { return };
+    if before["role"] != last["role"] || !words(before) || !words(last) {
+        return;
+    }
+    let parts = |message: &mut Value| match message["content"].take() {
+        Value::Array(parts) => parts,
+        text => vec![json!({ "type": "text", "text": text })],
+    };
+    let mut both = parts(before);
+    both.extend(parts(last));
+    before["content"] = Value::Array(both);
+    messages.pop();
 }
 
 /// Who wrote a reply: what a provider keeps in one is only ever sent back to where it came from.
@@ -869,7 +911,7 @@ impl Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SystemPart, ToolDef, testing};
+    use crate::{Cache, CachePoint, Keep, SystemPart, ToolDef, testing};
 
     fn compat(url: &str, model: &str) -> Compat {
         Compat::resolve(WireFormat::OpenaiChat, url, model)
@@ -914,6 +956,74 @@ mod tests {
         for (url, model) in [("https://openrouter.ai/api/v1", "openai/gpt-5"), ("https://proxy.example/v1", "anthropic/claude-sonnet-5.5")] {
             assert!(!body(&request, &compat(url, model)).to_string().contains("cache_control"), "{url} {model}");
         }
+    }
+
+    /// Two turns of a chat in which the person said two things in a row, just where the mark is.
+    #[test]
+    fn neighbours_keep_their_shape_when_a_mark_moves_on() {
+        let said = |model: &str, words: &[&str], notes: &[usize], mark: usize| -> Vec<Value> {
+            let messages = words.iter().map(|words| match words.strip_prefix("> ") {
+                Some(reply) => Message::assistant(reply),
+                None => Message::user(*words),
+            });
+            let mut request = Request::new(model);
+            request.messages = messages.collect();
+            let mut extras = Extras::default().cache(Cache::At(vec![CachePoint::message(mark, Keep::FiveMinutes)]));
+            extras.system.extend(notes);
+            answer_messages(&request, &extras, &compat("https://openrouter.ai/api/v1", model))
+        };
+        let part = |text: &str| json!({ "type": "text", "text": text });
+        let marked = |text: &str| json!({ "type": "text", "text": text, "cache_control": { "type": "ephemeral" } });
+
+        let claude = "anthropic/claude-opus-5.6";
+        let first = said(claude, &["Is it lit?", "[Eleven.]", "Is it?", "[Be brief.]"], &[1, 3], 0);
+        let second = said(claude, &["Is it lit?", "Is it?", "> Yes.", "[Eleven.]", "And the door?", "[Be brief.]"], &[3, 5], 2);
+        assert_eq!(first[0], json!({ "role": "user", "content": [marked("Is it lit?"), part("[Eleven.]"), part("Is it?")] }));
+        assert_eq!(second[0], json!({ "role": "user", "content": [part("Is it lit?"), part("Is it?")] }));
+        assert_eq!(second[1], json!({ "role": "assistant", "content": [marked("Yes.")] }));
+        assert_eq!((first.len(), second.len()), (2, 4), "each ends on the instruction, which stands alone");
+
+        // Elsewhere a message is a message, and there are no marks.
+        let other = said("deepseek/deepseek-r2", &["Is it lit?", "Is it?"], &[], 0);
+        assert_eq!(other, [json!({ "role": "user", "content": "Is it lit?" }), json!({ "role": "user", "content": "Is it?" })]);
+    }
+
+    /// OpenRouter would put the greeting into the instructions, and both names where only one goes.
+    #[test]
+    fn a_chat_with_claude_opens_with_the_person_and_has_its_names_in_the_text() {
+        let model = "anthropic/claude-opus-5.6";
+        let mut request = Request::new(model);
+        request.messages =
+            vec![Message::user("Write as Wren."), Message::assistant("You're late."), Message::user("[Eleven.]"), Message::user("I know.")];
+        let mut extras = Extras::default().cache(Cache::At(Vec::new()));
+        extras.system.insert(0);
+        extras.names.extend([(1, "Wren".to_string()), (3, "Sam".to_string())]);
+        let sent = answer_messages(&request, &extras, &compat("https://openrouter.ai/api/v1", model));
+        assert_eq!(
+            json!(sent),
+            json!([
+                { "role": "system", "content": "Write as Wren." },
+                { "role": "user", "content": FIRST_WORDS },
+                { "role": "assistant", "content": "Wren: You're late." },
+                { "role": "user", "content": [{ "type": "text", "text": "[Eleven.]" }, { "type": "text", "text": "Sam: I know." }] },
+            ])
+        );
+    }
+
+    #[test]
+    fn nobody_in_between_makes_up_a_cap() {
+        let asked = |host: &str, model: &str, cap: Option<u32>, limit: Option<u32>| {
+            let request = Request { max_output_tokens: cap, output_limit: limit, ..Request::new(model) };
+            let compat = compat(&format!("https://{host}/v1"), model);
+            answer_body(&request, &Extras::default(), &compat, &Routing::default(), true).get("max_tokens").cloned()
+        };
+        assert_eq!(asked("proxy.example", "claude-opus-5-6", None, Some(128_000)), Some(json!(128_000)));
+        assert_eq!(asked("proxy.example", "claude-opus-5-6", Some(900), Some(128_000)), Some(json!(900)));
+        assert_eq!(asked("proxy.example", "claude-opus-5-6", None, None), None);
+        assert_eq!(asked("api.deepseek.com", "deepseek-v4-pro", None, Some(384_000)), Some(json!(384_000)));
+        // Everybody else lets a model write until it is done.
+        assert_eq!(asked("proxy.example", "some-model", None, Some(128_000)), None);
+        assert_eq!(asked("openrouter.ai", "deepseek/deepseek-v4-pro", None, Some(128_000)), None);
     }
 
     #[test]
