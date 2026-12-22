@@ -52,6 +52,10 @@ impl LlmError {
         let detail = cleaned.as_str();
         let kind = if is_context_overflow(status, detail) {
             ErrorKind::ContextOverflow
+        } else if status == 402 && retry_after.is_some() {
+            // The replies being written at the moment hold all of a small balance at OpenRouter.
+            // It says how long to wait only then, and not when there is nothing left to pay with.
+            ErrorKind::RateLimited
         } else if is_quota_exhausted(code, detail) {
             ErrorKind::Invalid
         } else {
@@ -432,6 +436,9 @@ mod tests {
         assert_eq!(openai_quota.kind, ErrorKind::Invalid);
         assert!(!openai_quota.retryable());
 
+        let busy = "This request would exceed your available credits given your current in-flight requests.";
+        assert!(LlmError::from_status(402, busy, Some(Duration::from_secs(5))).retryable());
+        assert!(!LlmError::from_status(402, "Insufficient credits", None).retryable());
         let credits = LlmError::from_status(429, "Your credit balance is too low to access the API.", None);
         assert_eq!(credits.kind, ErrorKind::Invalid);
         assert!(!credits.retryable());
