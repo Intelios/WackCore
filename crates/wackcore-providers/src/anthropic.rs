@@ -147,9 +147,9 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value
 
     let mut body = Map::new();
     body.insert("model".into(), json!(request.model));
-    let mut max_tokens = request
-        .output_cap(Some(request.max_output_tokens.unwrap_or(DEFAULT_MAX_TOKENS)))
-        .unwrap_or(DEFAULT_MAX_TOKENS);
+    // This format has to be given a number. An app that asks for no cap gets all the model can write.
+    let mut max_tokens =
+        request.output_cap(request.max_output_tokens).or(request.output_limit).unwrap_or(DEFAULT_MAX_TOKENS);
     body.insert("stream".into(), json!(true));
 
     let words = |text: &str| json!({ "type": "text", "text": text });
@@ -598,6 +598,16 @@ mod tests {
 
     fn proxy(model: &str) -> Compat {
         Compat::resolve(WireFormat::AnthropicMessages, "https://proxy.example", model)
+    }
+
+    /// A chat asks for no cap, and this format can't be sent without a number.
+    #[test]
+    fn a_chat_that_asks_for_no_cap_gets_all_the_model_can_write() {
+        let compat = first_party("claude-opus-5-5");
+        let most = |request: Request| answer_body(&request, &Extras::default(), &compat)["max_tokens"].clone();
+        assert_eq!(most(Request { output_limit: Some(128_000), ..request() }), 128_000);
+        assert_eq!(most(Request { output_limit: Some(128_000), max_output_tokens: Some(900), ..request() }), 900);
+        assert_eq!(most(request()), DEFAULT_MAX_TOKENS, "for a model nobody knows");
     }
 
     #[test]
