@@ -131,6 +131,8 @@ impl HttpProvider {
             names: self.format == WireFormat::OpenaiChat,
             thinking_budget: claude.is_some_and(|claude| !claude.takes_effort())
                 && (compat.openrouter || self.format == WireFormat::AnthropicMessages),
+            // Those that think by the token need theirs in the middle of a tool call, and don't mind.
+            bound_reasoning: claude.is_some_and(Claude::takes_effort),
         }
     }
 

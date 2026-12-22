@@ -149,18 +149,19 @@ fn what_models_take() {
             (takes.system_in_place, "system in place"),
             (takes.names, "names"),
             (takes.thinking_budget, "thinking budget"),
+            (takes.bound_reasoning, "bound reasoning"),
         ];
         said.iter().filter(|(takes, _)| *takes).map(|(_, what)| *what).collect::<Vec<_>>().join(", ")
     };
     let chat = WireFormat::OpenaiChat;
-    assert_eq!(takes(chat, OPENROUTER, "anthropic/claude-haiku-5.5"), "cache points, system in place, names");
+    assert_eq!(takes(chat, OPENROUTER, "anthropic/claude-haiku-5.5"), "cache points, system in place, names, bound reasoning");
     assert_eq!(takes(chat, OPENROUTER, "anthropic/claude-haiku-4.5"), "cache points, prefill, sampling, names, thinking budget");
     assert_eq!(takes(chat, "https://proxy.example/v1", "claude-haiku-4-5"), "prefill, sampling, names");
     assert_eq!(takes(chat, OPENROUTER, "google/gemini-3.8-flash"), "system in place, names");
     assert_eq!(takes(chat, OPENROUTER, "deepseek/deepseek-r2"), "prefill, sampling, system in place, names");
     let anthropic = WireFormat::AnthropicMessages;
-    assert_eq!(takes(anthropic, "https://api.anthropic.com", "claude-opus-5-6"), "cache points, system in place");
-    assert_eq!(takes(anthropic, "https://proxy.example", "claude-opus-5-6"), "cache points");
+    assert_eq!(takes(anthropic, "https://api.anthropic.com", "claude-opus-5-6"), "cache points, system in place, bound reasoning");
+    assert_eq!(takes(anthropic, "https://proxy.example", "claude-opus-5-6"), "cache points, bound reasoning");
     let google = WireFormat::GoogleGenerativeAi;
     assert_eq!(takes(google, "https://generativelanguage.googleapis.com/v1beta", "gemini-2.5-flash"), "prefill, sampling");
 }

@@ -296,6 +296,10 @@ pub struct Takes {
     pub names: bool,
     /// Reasoning is bought with [`Thinking::budget`] rather than a level.
     pub thinking_budget: bool,
+    /// Its reasoning may only be sent back in the very conversation it came from: once anything
+    /// ahead of it was changed or summarised away, the newest of Claude refuse the request. An app
+    /// that does either leaves out the reasoning it kept.
+    pub bound_reasoning: bool,
 }
 
 /// A number as JSON would be written by hand: `1`, not `1.0`. Some servers insist on a whole one
