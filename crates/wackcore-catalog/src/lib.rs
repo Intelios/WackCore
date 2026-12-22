@@ -1,5 +1,5 @@
-//! The model catalogue: what is known about models (context window, max output, reasoning efforts
-//! and whether they read pictures), so nobody has to type it in.
+//! The model catalogue: what is known about models (context window, max output, reasoning efforts,
+//! and whether they read pictures, call tools and take a temperature), so nobody has to type it in.
 //!
 //! ```
 //! use wackcore_catalog::bundled;
@@ -20,9 +20,9 @@
 //!   only rank suggestions for the address the user typed. Nothing here is ever contacted except
 //!   the feed itself, by [`download`], when the app asks. An app with an HTTP client of its own
 //!   can leave the `download` feature out and fetch [`SOURCE`] itself.
+//! - **Models that can't call tools** are no use to an agent, so [`bundled`] and [`import`] leave
+//!   them out. [`bundled_all`] and [`import_all`] have them, for an app that only talks.
 //! - **Prices** are a list of their own, in [`prices`].
-//! - **Not here yet.** Models that can't call tools: [`import`] leaves them out, though [`prices`]
-//!   has what they cost.
 
 use std::sync::{Arc, OnceLock};
 
@@ -37,7 +37,7 @@ mod search;
 
 #[cfg(feature = "download")]
 pub use download::{Limits, download};
-pub use import::{Imported, import};
+pub use import::{Imported, import, import_all};
 pub use search::{Match, SUGGESTIONS, Suggestion};
 pub use wackcore_identity::AppIdentity;
 
@@ -109,6 +109,10 @@ pub struct Listing {
     /// The efforts it accepts, low to high. `None` when it reasons but nobody says how.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub efforts: Option<Vec<Level>>,
+    /// Its reasoning can be turned off, and that is all anybody says about it: `efforts` is
+    /// `None`. A model with efforts that can run without has [`Level::Off`] among them.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub switches: bool,
     /// The efforts are the maker's own, borrowed for a host that doesn't list its own: that host
     /// may refuse some.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -116,6 +120,12 @@ pub struct Listing {
     /// It reads pictures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vision: Option<bool>,
+    /// It takes no temperature, nor as a rule the other sampling settings.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_temperature: bool,
+    /// It can't call tools. Only [`bundled_all`] and [`import_all`] have such a model.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_tools: bool,
     /// Its provider marks it deprecated; it ranks below the others.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deprecated: bool,
@@ -137,6 +147,15 @@ impl Catalog {
     /// Every model listing, providers' and makers'.
     pub fn listings(&self) -> impl Iterator<Item = &Listing> {
         self.providers.iter().flat_map(|provider| provider.models.iter()).chain(self.models.iter())
+    }
+
+    /// Without the models that can't call tools.
+    pub fn calling_tools(mut self) -> Self {
+        for provider in &mut self.providers {
+            provider.models.retain(|listing| !listing.no_tools);
+        }
+        self.models.retain(|listing| !listing.no_tools);
+        self
     }
 
     /// How many models it knows: the makers' records, plus listings no maker's record covers.
@@ -183,9 +202,21 @@ impl Catalog {
 
 /// The snapshot built into the app, read the first time it is asked for. A snapshot that fails
 /// to read gives an empty catalogue rather than a crash; a test keeps that from shipping.
+///
+/// These are the models that can call tools. [`bundled_all`] has every one.
 pub fn bundled() -> Arc<Catalog> {
     static BUNDLE: OnceLock<Arc<Catalog>> = OnceLock::new();
-    BUNDLE.get_or_init(|| Arc::new(Catalog::parse(BUNDLED).unwrap_or_default())).clone()
+    BUNDLE.get_or_init(|| Arc::new(snapshot().calling_tools())).clone()
+}
+
+/// [`bundled`] with the models that can't call tools as well, marked ([`Listing::no_tools`]).
+pub fn bundled_all() -> Arc<Catalog> {
+    static BUNDLE: OnceLock<Arc<Catalog>> = OnceLock::new();
+    BUNDLE.get_or_init(|| Arc::new(snapshot())).clone()
+}
+
+fn snapshot() -> Catalog {
+    Catalog::parse(BUNDLED).unwrap_or_default()
 }
 
 /// The app this crate's own tests speak as.
@@ -214,9 +245,22 @@ mod tests {
             if let Some(efforts) = &listing.efforts {
                 assert!(efforts.iter().any(|level| *level != Level::Off), "{}: efforts above Off", listing.id);
                 assert!(efforts.windows(2).all(|pair| pair[0] < pair[1]), "{}: sorted", listing.id);
+                assert!(!listing.switches, "{}: Off is an effort", listing.id);
             }
         }
         assert!(bundled().providers.iter().any(|provider| provider.id == "anthropic"));
+    }
+
+    #[test]
+    fn a_model_without_tools_is_only_in_the_whole_snapshot() {
+        let (agents, everyone) = (bundled(), bundled_all());
+        assert!(agents.listings().all(|listing| !listing.no_tools));
+        assert!(everyone.listings().any(|listing| listing.no_tools));
+        // An old favourite for stories, and never one for tools.
+        let address = "https://openrouter.ai/api/v1";
+        let found = everyone.lookup("gryphe/mythomax-l2-13b", address).unwrap();
+        assert!(found.listing.no_tools && found.listing.context.is_some());
+        assert_eq!(agents.lookup("gryphe/mythomax-l2-13b", address), None);
     }
 
     #[test]
@@ -231,7 +275,7 @@ mod tests {
                     name: "A \"quoted\"".into(),
                     api: Some("https://a.example/v1".into()),
                     models: vec![
-                        Listing { id: "m1".into(), name: "M1".into(), context: Some(200_000), ..Listing::default() },
+                        Listing { id: "m1".into(), name: "M1".into(), context: Some(200_000), switches: true, no_tools: true, ..Listing::default() },
                         Listing {
                             id: "m2".into(),
                             name: "M2".into(),
@@ -239,6 +283,7 @@ mod tests {
                             efforts: Some(vec![Level::Low, Level::High]),
                             guessed: true,
                             vision: Some(false),
+                            no_temperature: true,
                             deprecated: true,
                             ..Listing::default()
                         },

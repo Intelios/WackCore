@@ -19,9 +19,9 @@
 //!   change keep the price they ran at, and a model the feed drops keeps its last one.
 //! - **Open or closed.** The list also says whose weights can be downloaded
 //!   ([`Prices::open_weights`]), priced or not. A model nobody speaks for is unknown, not closed.
-//! - **Separate from the [`Catalog`](crate::Catalog).** That lists models an agent can use. This
-//!   also covers models without tool support, and is small enough to keep in an app's own storage
-//!   ([`Prices::to_json`], [`Prices::parse`]).
+//! - **Separate from the [`Catalog`](crate::Catalog).** That says what each host's models can do.
+//!   This is by name alone, and small enough to keep in an app's own storage ([`Prices::to_json`],
+//!   [`Prices::parse`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
