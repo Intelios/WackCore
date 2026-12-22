@@ -90,7 +90,17 @@ impl Extras {
                 }
             }
         }
-        if compat.gemini.is_some_and(|gemini| !gemini.takes_penalties()) {
+        if let Some(gpt) = compat.gpt.filter(|_| compat.openai) {
+            fits.stop.clear();
+            let reasons = if self.thinking.off { gpt.least().is_some() } else { request.effort.is_some() || gpt.reasons_unasked() };
+            if reasons {
+                fits = Sampling { seed: fits.seed, ..Sampling::default() };
+            }
+        }
+        if compat.xai && compat.grok.is_some_and(|grok| !grok.takes_stop()) {
+            fits.stop.clear();
+        }
+        if compat.gemini.is_some_and(|gemini| !gemini.takes_penalties()) || (compat.xai && compat.grok.is_some()) {
             fits.frequency_penalty = None;
             fits.presence_penalty = None;
         }
@@ -194,7 +204,8 @@ pub struct Thinking {
     /// ignore it.
     pub budget: Option<u32>,
     /// Whether the reasoning comes back to be read. It is done, and paid for, either way. `None`
-    /// leaves the provider's default.
+    /// leaves the provider's default. Ask for it only of a model that reasons: a server other than
+    /// the makers' own may refuse the question for one that doesn't.
     pub shown: Option<bool>,
 }
 
@@ -322,5 +333,14 @@ mod tests {
         let seen = std::sync::Mutex::new(Vec::new());
         takes(&|delta| seen.lock().unwrap().push(delta));
         assert_eq!(*seen.lock().unwrap(), [Delta::Text("hi".into())]);
+    }
+
+    #[test]
+    fn xai_is_sent_no_penalties_and_nothing_to_stop_at() {
+        let asked = Sampling { temperature: Some(0.8), presence_penalty: Some(0.1), frequency_penalty: Some(0.2), stop: vec!["x".into()], ..Sampling::default() };
+        let extras = Extras::default().sampling(asked.clone());
+        let fits = |address, model| extras.fitting(&Request::new(model), &Compat::resolve(crate::WireFormat::OpenaiChat, address, model));
+        assert_eq!(fits("https://api.x.ai/v1", "grok-4.7"), Sampling { temperature: Some(0.8), ..Sampling::default() });
+        assert_eq!(fits("https://openrouter.ai/api/v1", "x-ai/grok-4.7"), asked, "OpenRouter leaves out what a model doesn't take");
     }
 }

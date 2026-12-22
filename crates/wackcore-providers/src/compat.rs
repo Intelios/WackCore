@@ -10,7 +10,7 @@ use reqwest::Url;
 
 use crate::{
     Effort, WireFormat, anthropic,
-    generations::{Claude, Gemini, Off},
+    generations::{Claude, Gemini, Gpt, Grok, Off},
     layout::Places,
 };
 
@@ -90,7 +90,13 @@ pub struct Compat {
     pub host: String,
     pub claude: Option<Claude>,
     pub gemini: Option<Gemini>,
+    pub gpt: Option<Gpt>,
+    pub grok: Option<Grok>,
     pub openrouter: bool,
+    /// OpenAI's own address, which refuses what a model doesn't take. OpenRouter leaves it out.
+    pub openai: bool,
+    /// xAI's own, which does too.
+    pub xai: bool,
     /// Where a system message inside the conversation may stand as one.
     pub places: Places,
     /// Google's Chat Completions keeps only the last system message it is sent, so the ones that
@@ -168,6 +174,7 @@ impl Compat {
             openai_first_party && matches!(format, WireFormat::OpenaiResponses | WireFormat::OpenaiChat);
 
         let openrouter = host == "openrouter.ai" || host.ends_with(".openrouter.ai");
+        let xai = host == "api.x.ai";
         let claude = Claude::parse(model);
         let gemini = Gemini::parse(model);
         let google_chat = format == WireFormat::OpenaiChat && (gemini_openai || vertex_openai);
@@ -213,7 +220,11 @@ impl Compat {
             host,
             claude,
             gemini,
+            gpt: Gpt::parse(model),
+            grok: Grok::parse(model),
             openrouter,
+            openai: openai_first_party,
+            xai,
             places,
             chat_joins_system: google_chat,
             chat_signs_calls: google_chat && gemini.is_some() && gemini_thinking == GeminiThinking::Level,
@@ -223,8 +234,8 @@ impl Compat {
 
     /// The lowest level of a model that can't be told not to think. `None` when it can.
     pub fn least_effort(&self) -> Option<Effort> {
-        let claude = self.claude.is_some_and(|claude| matches!(claude.off(), Off::Never | Off::BetweenTools));
-        if claude { Some(Effort::Low) } else { self.gemini.and_then(Gemini::least) }
+        let claude = self.claude.filter(|claude| matches!(claude.off(), Off::Never | Off::BetweenTools)).map(|_| Effort::Low);
+        claude.or_else(|| self.gemini?.least()).or_else(|| self.gpt?.least()).or_else(|| self.grok?.least())
     }
 
     /// Whether the model caches only what a request marks: Claude, by its own address or through

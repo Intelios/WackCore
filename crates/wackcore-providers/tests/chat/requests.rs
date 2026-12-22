@@ -28,7 +28,7 @@ const PROVIDERS: &[(WireFormat, &str, &[&str])] = &[
             "deepseek/deepseek-r2",
         ],
     ),
-    (OpenaiChat, "https://api.openai.com/v1", &["gpt-6"]),
+    (OpenaiChat, "https://api.openai.com/v1", &["gpt-6", "gpt-5.4"]),
     (OpenaiChat, "https://api.deepseek.com/v1", &["deepseek-v4-pro"]),
     (OpenaiChat, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", &["qwen4-max"]),
     (OpenaiChat, "https://generativelanguage.googleapis.com/v1beta/openai", &["gemini-3.5-flash", "gemini-2.5-flash", "gemma-4-31b-it"]),
@@ -36,7 +36,7 @@ const PROVIDERS: &[(WireFormat, &str, &[&str])] = &[
     (AnthropicMessages, "https://api.anthropic.com", &["claude-opus-5-6", "claude-sonnet-5-5", "claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5"]),
     (AnthropicMessages, "https://proxy.example", &["claude-opus-5-5", "minimax-m3"]),
     (GoogleGenerativeAi, "https://generativelanguage.googleapis.com/v1beta", &["gemini-3.8-flash", "gemini-3-pro-preview", "gemini-2.5-flash", "gemma-4-31b-it"]),
-    (OpenaiResponses, "https://api.openai.com/v1", &["gpt-6.2-sol"]),
+    (OpenaiResponses, "https://api.openai.com/v1", &["gpt-6.2-sol", "gpt-4.1"]),
     (MistralConversations, "https://api.mistral.ai", &["mistral-large-4"]),
 ];
 

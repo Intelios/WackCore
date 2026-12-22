@@ -1,13 +1,15 @@
-//! What each generation of Claude and Gemini accepts, worked out from a model's name.
+//! What each generation of Claude, Gemini, GPT and Grok accepts, worked out from a model's name.
 //!
-//! Both makers changed their rules several times and refuse what a model doesn't take, so a
+//! Their makers changed the rules several times and refuse what a model doesn't take, so a
 //! request that suits one model is an error on the next. A name this doesn't know is taken for
 //! the newest model, since that is what an unknown one usually is.
 //!
 //! Claude's are from <https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration>
 //! and <https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages>,
-//! Gemini's from <https://firebase.google.com/docs/ai-logic/model-parameters> and the levels
-//! models.dev lists.
+//! Gemini's from <https://firebase.google.com/docs/ai-logic/model-parameters>, GPT's from
+//! <https://developers.openai.com/api/docs/guides/reasoning> and Grok's from
+//! <https://docs.x.ai/developers/model-capabilities/text/reasoning>, with the levels models.dev
+//! lists for each.
 
 use crate::Effort;
 
@@ -159,6 +161,90 @@ impl Gemini {
     }
 }
 
+/// One of OpenAI's models that reason: GPT from 5 on, and the `o` series before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Gpt {
+    /// `None` for the `o` series and the open models.
+    version: Option<(u32, u32)>,
+    least: Option<Effort>,
+    unasked: bool,
+}
+
+impl Gpt {
+    /// `None` for one that doesn't reason, such as GPT-4.1.
+    pub fn parse(model: &str) -> Option<Self> {
+        let name = plain(model);
+        let bare = name.rsplit('/').next().unwrap_or_default().trim_start_matches('~');
+        let has = |part: &str| bare.split('-').any(|word| word == part);
+        let always = |version| Some(Self { version, least: Some(Effort::Low), unasked: true });
+        if bare.strip_prefix('o').is_some_and(|rest| rest.starts_with(|ch: char| ch.is_ascii_digit())) || bare.starts_with("gpt-oss") {
+            return always(None);
+        }
+        let rest = bare.strip_prefix("gpt-")?;
+        if has("latest") && !rest.contains(|ch: char| ch.is_ascii_digit()) {
+            return always(Some((u32::MAX, 0)));
+        }
+        // GPT-4o's name goes on with a date.
+        rest.split('-').next()?.parse::<u32>().ok()?;
+        let version = version(rest).filter(|version| *version >= (5, 0))?;
+        let least = match version {
+            (5, 0) if has("chat") => return None,
+            (5, 0) if has("pro") => Some(Effort::High),
+            (5, ..=5) if has("pro") => Some(Effort::Medium),
+            (5, ..=2) if has("codex") => Some(Effort::Low),
+            (5, 0) => Some(Effort::Minimal),
+            (5, _) => None,
+            (6, 0) if has("sol") || has("luna") => None,
+            (6, 1) if has("terra") => None,
+            _ => Some(Effort::Low),
+        };
+        let unasked = least.is_some() || has("codex") || !matches!(version, (5, 1..=4));
+        Some(Self { version: Some(version), least, unasked })
+    }
+
+    /// The lowest level of a model that can't be told not to reason.
+    pub fn least(self) -> Option<Effort> {
+        self.least
+    }
+
+    /// Reasons without being asked to. While it does, OpenAI refuses the sampling settings.
+    pub fn reasons_unasked(self) -> bool {
+        self.unasked
+    }
+
+    /// Writes several replies to one request.
+    pub fn takes_several(self) -> bool {
+        self.version.is_none_or(|version| version < (6, 0))
+    }
+}
+
+/// xAI's Grok.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Grok {
+    version: Option<(u32, u32)>,
+    reasons: bool,
+}
+
+impl Grok {
+    pub fn parse(model: &str) -> Option<Self> {
+        let name = plain(model);
+        let bare = name.rsplit('/').next().unwrap_or_default().trim_start_matches('~');
+        let rest = bare.strip_prefix("grok-")?;
+        Some(Self { version: version(rest), reasons: !rest.contains("non-reasoning") })
+    }
+
+    /// The lowest level of a model that can't be told not to reason.
+    pub fn least(self) -> Option<Effort> {
+        // 4.20 came before 4.3, and both can do without.
+        (self.reasons && !matches!(self.version, Some((4, 3 | 20)))).then_some(Effort::Low)
+    }
+
+    /// Stops at a text it is given.
+    pub fn takes_stop(self) -> bool {
+        !self.reasons
+    }
+}
+
 /// A model's name in small letters with `-` between its parts, without what a host hangs on its
 /// end (`:beta`, `@20250514`).
 fn plain(model: &str) -> String {
@@ -166,11 +252,13 @@ fn plain(model: &str) -> String {
     name.split([':', '@']).next().unwrap_or_default().to_string()
 }
 
-/// The first two numbers in a name's parts. A snapshot's date (`20250514`) isn't one of them.
+/// The first number in a name's parts and the one straight after it. A snapshot's date
+/// (`20250514`, `2025-08-07`) is neither.
 fn version(parts: &str) -> Option<(u32, u32)> {
-    let mut numbers = parts.split('-').filter(|part| part.len() <= 2).filter_map(|part| part.parse().ok());
-    let major = numbers.next()?;
-    Some((major, numbers.next().unwrap_or(0)))
+    let number = |part: &str| if part.len() <= 2 { part.parse().ok() } else { None };
+    let mut parts = parts.split('-');
+    let major = parts.by_ref().find_map(number)?;
+    Some((major, parts.next().and_then(number).unwrap_or(0)))
 }
 
 #[cfg(test)]
@@ -280,5 +368,49 @@ mod tests {
         for other in ["gemma-4-31b-it", "google/lyria-4", "my-gemini-3", "claude-opus-5"] {
             assert_eq!(Gemini::parse(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn some_of_openais_models_cant_be_told_not_to_reason() {
+        let least = |model| Gpt::parse(model).unwrap_or_else(|| panic!("{model} reasons")).least();
+        for model in ["gpt-5.1", "gpt-5.4-mini", "openai/gpt-5.6-sol", "gpt-5.3-codex", "gpt-6-luna", "gpt-6.1-terra-2026-10-26"] {
+            assert_eq!(least(model), None, "{model}");
+        }
+        for (model, level) in [
+            ("gpt-5", Effort::Minimal),
+            ("gpt-5-2025-08-07", Effort::Minimal),
+            ("gpt-5-pro", Effort::High),
+            ("gpt-5.4-pro", Effort::Medium),
+            ("gpt-5-codex", Effort::Low),
+            ("gpt-6-astra", Effort::Low),
+            ("gpt-6.1-sol", Effort::Low),
+            ("openai/gpt-6.2-sol", Effort::Low),
+            ("~openai/gpt-latest", Effort::Low),
+            ("gpt-7", Effort::Low),
+            ("o4-mini", Effort::Low),
+            ("gpt-oss-120b", Effort::Low),
+        ] {
+            assert_eq!(least(model), Some(level), "{model}");
+        }
+        for model in ["gpt-4.1", "gpt-4o", "gpt-4o-2024-11-20", "chatgpt-4o-latest", "gpt-3.5-turbo", "gpt-5-chat-latest", "olmo-3", "my-gpt-5"] {
+            assert_eq!(Gpt::parse(model), None, "{model}");
+        }
+    }
+
+    #[test]
+    fn some_of_openais_models_wait_to_be_asked() {
+        let unasked = |model| Gpt::parse(model).unwrap().reasons_unasked();
+        assert!(["gpt-5", "gpt-5.5", "gpt-5.6-terra", "gpt-5.3-codex", "gpt-5.4-pro", "gpt-6-sol", "o3"].into_iter().all(unasked));
+        assert!(!["gpt-5.1", "gpt-5.2", "gpt-5.4", "gpt-5.4-nano"].into_iter().any(unasked));
+        assert!(Gpt::parse("gpt-5.6").unwrap().takes_several() && !Gpt::parse("gpt-6-luna").unwrap().takes_several());
+    }
+
+    #[test]
+    fn grok_mostly_always_reasons() {
+        let least = |model| Grok::parse(model).unwrap().least();
+        assert_eq!((least("grok-4.7"), least("~x-ai/grok-latest"), least("grok-5")), (Some(Effort::Low), Some(Effort::Low), Some(Effort::Low)));
+        assert_eq!((least("x-ai/grok-4.3"), least("x-ai/grok-4.20"), least("grok-4.20-0309-non-reasoning")), (None, None, None));
+        assert!(Grok::parse("grok-4.20-0309-non-reasoning").unwrap().takes_stop());
+        assert_eq!(Grok::parse("not-grok-1"), None);
     }
 }

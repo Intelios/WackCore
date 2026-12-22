@@ -124,7 +124,9 @@ impl HttpProvider {
         Takes {
             cache_points: compat.takes_cache_points(self.format),
             prefill: claude.is_none_or(Claude::takes_prefill) && gemini.is_none_or(Gemini::takes_prefill),
-            sampling: claude.is_none_or(Claude::takes_samplers) && gemini.is_none_or(Gemini::takes_samplers),
+            sampling: claude.is_none_or(Claude::takes_samplers)
+                && gemini.is_none_or(Gemini::takes_samplers)
+                && !(compat.openai && compat.gpt.is_some_and(|gpt| gpt.least().is_some())),
             system_in_place: compat.places != Places::Start,
             names: self.format == WireFormat::OpenaiChat,
             thinking_budget: claude.is_some_and(|claude| !claude.takes_effort())

@@ -10,8 +10,6 @@ content-type: application/json
   "store": false,
   "prompt_cache_key": "chat-1",
   "max_output_tokens": 800,
-  "temperature": 0.85,
-  "top_p": 0.95,
   "input": [
     {
       "role": "system",
@@ -138,8 +136,6 @@ content-type: application/json
     "reasoning.encrypted_content"
   ],
   "prompt_cache_key": "chat-1",
-  "temperature": 1,
-  "top_p": 0.9,
   "reasoning": {
     "effort": "high",
     "summary": "auto"
@@ -396,10 +392,8 @@ content-type: application/json
   "stream": true,
   "store": false,
   "prompt_cache_key": "chat-1",
-  "temperature": 0.85,
-  "top_p": 0.95,
   "reasoning": {
-    "effort": "none"
+    "effort": "low"
   },
   "input": [
     {

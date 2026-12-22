@@ -113,11 +113,14 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value
     }
     let thinking = extras.thinking;
     let mut reasoning = Map::new();
-    if let Some(effort) = if thinking.off { Some("none") } else { request.effort.map(Effort::as_str) } {
+    let off = compat.least_effort().map_or("none", Effort::as_str);
+    if let Some(effort) = if thinking.off { Some(off) } else { request.effort.map(Effort::as_str) } {
         reasoning.insert("effort".into(), json!(effort));
     }
-    // Without being asked for a summary it says nothing of what it thought.
-    if !thinking.off && thinking.shown.unwrap_or(request.effort.is_some()) {
+    // Without being asked for a summary it says nothing of what it thought. OpenAI refuses the
+    // question for a model that doesn't.
+    let thinks = !thinking.off && !(compat.openai && compat.gpt.is_none());
+    if thinks && thinking.shown.unwrap_or(request.effort.is_some()) {
         reasoning.insert("summary".into(), json!("auto"));
     }
     if !reasoning.is_empty() {

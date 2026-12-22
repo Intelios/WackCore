@@ -102,7 +102,7 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat, routing:
     if let Some(max) = request.output_cap(request.max_output_tokens) {
         body.insert(cap_field(compat).into(), json!(max));
     }
-    if extras.replies > 1 {
+    if extras.replies > 1 && !(compat.openai && compat.gpt.is_some_and(|gpt| !gpt.takes_several())) {
         body.insert("n".into(), json!(extras.replies));
     }
     put_sampling(request, extras, compat, "seed", &mut body);
@@ -229,6 +229,8 @@ fn put_reasoning(request: &Request, extras: &Extras, compat: &Compat, body: &mut
         }
         _ => {
             if let Some(effort) = request.effort {
+                // OpenAI's models only go to the very top in its other format.
+                let effort = if compat.openai && effort == Effort::Max { Effort::Xhigh } else { effort };
                 body.insert("reasoning_effort".into(), json!(effort.as_str()));
             }
         }

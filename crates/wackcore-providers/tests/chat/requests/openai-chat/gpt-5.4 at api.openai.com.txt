@@ -1,0 +1,462 @@
+=== a story
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "max_completion_tokens": 800,
+  "temperature": 0.85,
+  "top_p": 0.95,
+  "frequency_penalty": 0.2,
+  "presence_penalty": -0.1,
+  "seed": 7,
+  "prompt_cache_key": "chat-1",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": "Mind the third step.",
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== thinking hard, in the open
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "reasoning_effort": "high",
+  "prompt_cache_key": "chat-1",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": "Mind the third step.",
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== thinking a little, unseen
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "reasoning_effort": "minimal",
+  "prompt_cache_key": "chat-1",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": "Mind the third step.",
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== told not to think
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.85,
+  "top_p": 0.95,
+  "frequency_penalty": 0.2,
+  "presence_penalty": -0.1,
+  "seed": 7,
+  "reasoning_effort": "none",
+  "prompt_cache_key": "chat-1",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": "Mind the third step.",
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== left to itself, in the open
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "prompt_cache_key": "chat-1",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren."
+    },
+    {
+      "role": "system",
+      "content": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "role": "system",
+      "content": "Is anyone there?",
+      "name": "example_user"
+    },
+    {
+      "role": "system",
+      "content": "Mind the third step.",
+      "name": "example_assistant"
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "system",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "system",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== a reply to go on from
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "max_completion_tokens": 200,
+  "messages": [
+    {
+      "role": "system",
+      "content": "Go on from where the reply stops."
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"On the nail by the "
+    }
+  ]
+}
+
+=== instructions alone
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Name three birds."
+    },
+    {
+      "role": "system",
+      "content": "One word each."
+    }
+  ]
+}
+
+=== with tools
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gpt-5.4",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Help with a character card.\n\nThe card is below.\n\nname: Wren"
+    },
+    {
+      "role": "user",
+      "content": "Give her a temper."
+    },
+    {
+      "role": "assistant",
+      "content": "Changing the description.",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"field\":\"description\",\"text\":\"Quick to anger.\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "Done."
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "edit",
+        "description": "Changes a field.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+
