@@ -94,7 +94,7 @@ Ordinary catalogue additions should work without an app release. A new API forma
 | `crates/wackcore/` | The front door. Each part below is a feature, all on by default. |
 | `crates/wackcore-providers/` | Provider APIs, streaming, reasoning, caching, tool calls and retries. |
 | `crates/wackcore-catalog/` | What is known about each model, and what it costs. |
-| `crates/wackcore-agent/` | Compaction. The loop that runs an app's tools stays with the app. |
+| `crates/wackcore-agent/` | Compaction, and mending the input of tool calls. The loop that runs an app's tools stays with the app. |
 | `crates/wackcore-logos/` | A logo for each model's maker, and the rules that match a name to one. |
 | `crates/wackcore-identity/` | Which app is asking, for the requests and errors that name it. |
 | `crates/wackcore-usage/` | Empty. Token accounting and costs, once two apps need the same. |

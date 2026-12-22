@@ -10,7 +10,8 @@
 //! the summary, not in the instructions for writing it.
 
 use wackcore_providers::{
-    Block, Effort, ErrorKind, LlmError, Message, Provider, Request, RetryNotice, Role, StopReason, SystemPart, Usage, stream_with_retry,
+    Block, Cache, Delta, Effort, ErrorKind, Extras, LlmError, MAX_ATTEMPTS, Message, Provider, Request, RetryNotice, Role, StopReason, SystemPart,
+    Usage, answer_with_retry, stream_with_retry,
 };
 
 /// How much recent conversation stays word for word after a compaction.
@@ -226,6 +227,10 @@ pub struct Compactor {
     pub max_summary_tokens: u32,
     /// `None` sends no reasoning settings.
     pub effort: Option<Effort>,
+    /// For an app whose own requests go through [`Provider::answer`]: what its summaries ask for
+    /// too, so that they reach the same hosts by the same rules. `None` uses [`Provider::stream`].
+    /// Its cache marks are left out: what is sent for a summary is never sent again.
+    pub extras: Option<Extras>,
     /// What the two sides are called in the text the summariser reads.
     pub user: String,
     pub assistant: String,
@@ -257,6 +262,7 @@ impl Compactor {
             keep_tokens: KEEP_TOKENS.min(context_window / 4),
             max_summary_tokens: SUMMARY_TOKENS.min(share).max(256),
             effort: None,
+            extras: None,
             user: "user".into(),
             assistant: "assistant".into(),
         }
@@ -291,13 +297,20 @@ impl Compactor {
             .unwrap_or(usize::MAX)
             .clamp(TRANSCRIPT_MIN_CHARS, TRANSCRIPT_MAX_CHARS);
         let mid_turn = is_mid_turn_cut(messages, cut);
+        let extras = self.extras.clone().map(|extras| extras.cache(Cache::At(Vec::new())));
         let (mut usage, mut more_room) = (None::<Usage>, false);
         let reply = loop {
             let mut request = self.request(previous, &messages[..cut], budget, mid_turn);
             if more_room {
                 request.max_output_tokens = request.max_output_tokens.map(|most| most.saturating_mul(2));
             }
-            match stream_with_retry(provider, &request, &|_| {}, retrying).await {
+            let reply = match &extras {
+                Some(extras) => answer_with_retry(provider, &request, extras, &|_: Delta| {}, retrying, MAX_ATTEMPTS, None)
+                    .await
+                    .map(|answer| answer.response),
+                None => stream_with_retry(provider, &request, &|_| {}, retrying).await,
+            };
+            match reply {
                 Err(error) if error.kind == ErrorKind::ContextOverflow && budget > TRANSCRIPT_MIN_CHARS => {
                     budget = (budget / 2).max(TRANSCRIPT_MIN_CHARS);
                 }
@@ -374,7 +387,7 @@ pub fn summary_message(summary: &str) -> Message {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use wackcore_providers::{Image, testing::{ScriptedProvider, Step, say}};
+    use wackcore_providers::{Image, Sampling, testing::{ScriptedProvider, Step, say}};
 
     use super::*;
 
@@ -537,6 +550,18 @@ mod tests {
         assert!(!format!("{:?}", sent.system).contains("coding"));
         assert!(text.contains("has to fit in 1000 words"));
         assert_eq!((sent.tools.len(), sent.effort, sent.max_output_tokens), (0, None, Some(3_250)), "room to think as well");
+        assert_eq!(provider.extras(), [None]);
+    }
+
+    #[tokio::test]
+    async fn an_app_with_extras_asks_for_its_summaries_with_them_too() {
+        let sampling = Sampling { temperature: Some(0.3), ..Sampling::default() };
+        let extras = Some(Extras::default().sampling(sampling.clone()));
+        let compactor = Compactor { extras, ..Compactor::new("m", 10_000, "Summarise.") };
+        let provider = ScriptedProvider::new([say("She promised to return.")]);
+        assert!(compactor.compact(&provider, None, &story(8), &|_| {}).await.unwrap().is_some());
+        let sent = provider.extras().remove(0).unwrap();
+        assert_eq!((sent.sampling, sent.cache), (sampling, Cache::At(Vec::new())));
     }
 
     #[tokio::test]
