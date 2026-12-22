@@ -23,7 +23,7 @@ Read [VISION.md](VISION.md) for the author’s original vision and [README.md](R
 - **Nothing of one app's in here.** Names, tool groups and the place settings live come in through `AppIdentity`. Coding rules belong to WackCode, story rules to WackChatter.
 - **Logos.** An unknown maker is `None`, never a guess: a wrong logo is worse than none. The test over the bundled catalogue fails when a refresh brings a name the rules don't know.
 - **Errors are sentences for the person using the app**, and never contain a key.
-- **WackCode pins a commit.** After a change here, bump the pin there as its own task and run its tests.
+- **WackCode pins a commit.** After a change here, bump the pin there as its own task and run its tests. To try a branch on it first, take a copy of WackCode, add a `[patch]` for all four crates, and `cargo update -p` each of them. Cargo skips a patch whose version isn't the one in the lock file, and only warns, so the tests would pass without having used the branch.
 
 ## Local project map
 
