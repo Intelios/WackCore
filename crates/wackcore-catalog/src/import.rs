@@ -3,8 +3,8 @@
 //! The feed is `{ providers: { <id>: { name, api, models: { <id>: Model } } }, models: { "<lab>/<id>":
 //! Model } }`, and a Model carries far more than is needed here. Only these are read: `name`,
 //! `type`, `tool_call`, `temperature`, `status`, `canonical_model_id`, `limit.context`,
-//! `limit.output`, `reasoning`, `reasoning_options`, `modalities.input` and `modalities.output`.
-//! Anything else (API formats, packages, prices, request settings) is never looked at, so a change
+//! `limit.output`, `reasoning`, `reasoning_options`, `modalities.input`, `modalities.output` and
+//! `cost`. Anything else (API formats, packages, request settings) is never looked at, so a change
 //! there can't break a refresh.
 //!
 //! Each entry is read on its own: a value of the wrong kind is unknown, and an entry that isn't an
@@ -81,7 +81,7 @@ pub fn import_all(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Impor
                             let own = format!("{provider_id}/{}", listing.id);
                             makers.contains_key(&own).then_some(own)
                         });
-                    listings.push(listing);
+                    listings.push(*listing);
                 }
                 Read::Unusable => {}
                 Read::Malformed => skipped += 1,
@@ -101,7 +101,7 @@ pub fn import_all(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Impor
             continue;
         }
         match read(id, model) {
-            Read::Listing(listing) => catalog.models.push(listing),
+            Read::Listing(listing) => catalog.models.push(*listing),
             Read::Unusable => {}
             Read::Malformed => skipped += 1,
         }
@@ -118,7 +118,7 @@ pub fn import_all(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Impor
 }
 
 enum Read {
-    Listing(Listing),
+    Listing(Box<Listing>),
     /// Not a model to talk to: an embedding, image or speech model.
     Unusable,
     /// Not a model entry at all.
@@ -142,7 +142,7 @@ fn read(id: &str, model: &Value) -> Read {
     let reasons = flag("reasoning");
     let options = model.get("reasoning_options").filter(|_| reasons != Some(false));
     let efforts = efforts(options);
-    Read::Listing(Listing {
+    Read::Listing(Box::new(Listing {
         id: id.to_string(),
         name: model.get("name").and_then(Value::as_str).and_then(text).unwrap_or(id).to_string(),
         canonical: None,
@@ -166,7 +166,8 @@ fn read(id: &str, model: &Value) -> Read {
             .map(str::trim)
             .filter(|date| (4..=10).contains(&date.len()) && date.chars().all(|c| c.is_ascii_digit() || c == '-'))
             .map(str::to_string),
-    })
+        price: crate::prices::price(model.get("cost")),
+    }))
 }
 
 /// Trimmed text that could be an id or a name.
@@ -292,6 +293,7 @@ mod tests {
                             "canonical_model_id": "anthropic/claude-opus-5-5"
                         },
                         "claude-old": { "name": "Claude Old", "tool_call": true, "reasoning": true, "status": "deprecated",
+                            "cost": { "input": 15, "output": 75, "cache_read": 1.5, "context_over_200k": { "input": 30, "output": 112.5 } },
                             "reasoning_options": [{ "type": "toggle" }, { "type": "effort", "values": ["high"] }],
                             "limit": { "context": "200k", "output": -1 } }
                     }
@@ -302,7 +304,7 @@ mod tests {
                         "anthropic/claude-opus-5.5": { "name": "Opus via gateway", "tool_call": true, "reasoning": true,
                             "reasoning_options": [{ "type": "budget_tokens", "min": 1024 }],
                             "canonical_model_id": "anthropic/claude-opus-5-5", "limit": { "context": 0, "output": 64000 } },
-                        "toggle-only": { "name": "Toggle", "tool_call": true, "reasoning": true, "reasoning_options": [{ "type": "toggle" }] },
+                        "toggle-only": { "name": "Toggle", "tool_call": true, "reasoning": true, "cost": { "input": 0, "output": 0 }, "reasoning_options": [{ "type": "toggle" }] },
                         "yes-reasoning": { "name": "Yes", "tool_call": true, "reasoning": "yes", "reasoning_options": [{ "type": "effort", "values": [null, 3] }] },
                         "embedder": { "name": "Embed", "type": "embedding" },
                         "no-tools": { "name": "No tools", "tool_call": false, "temperature": true },
@@ -400,6 +402,16 @@ mod tests {
         assert_eq!(told("anthropic", "claude-old"), (false, false), "Off is among its efforts");
         assert_eq!(told("gateway", "no-dials"), (false, true), "there is nothing to switch off");
         assert_eq!(told("gateway", "anthropic/claude-opus-5.5"), (false, false), "nobody said");
+    }
+
+    #[test]
+    fn a_listing_has_what_its_own_provider_charges() {
+        let Imported { catalog, .. } = imported();
+        let price = listing(&catalog, "anthropic", "claude-old").price.clone().unwrap();
+        assert_eq!((price.rates.input, price.rates.output, price.rates.cache_read), (15.0, 75.0, Some(1.5)));
+        assert_eq!(price.for_prompt(300_000).input, 30.0);
+        assert_eq!(listing(&catalog, "gateway", "toggle-only").price, None, "free, or paid for some other way");
+        assert_eq!(listing(&catalog, "gateway", "anthropic/claude-opus-5.5").price, None, "never its maker's");
     }
 
     #[test]

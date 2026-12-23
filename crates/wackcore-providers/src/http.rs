@@ -281,6 +281,30 @@ fn encode_path_segment(segment: &str) -> String {
     out
 }
 
+/// A model as the provider that offers it describes it. Many say nothing beside its id.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Offer {
+    pub id: String,
+    /// What it is called there, where that is more than its id.
+    pub name: Option<String>,
+    /// The context window, in tokens.
+    pub context: Option<u64>,
+    /// The most it writes in one reply, in tokens.
+    pub output: Option<u64>,
+    /// What it costs there now. Only OpenRouter's is read: other lists have prices in units of
+    /// their own, and the catalogue knows those.
+    pub charge: Option<Charge>,
+}
+
+/// US dollars per million tokens. Nothing is free, and not unknown.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Charge {
+    pub input: f64,
+    pub output: f64,
+    pub cache_read: Option<f64>,
+    pub cache_write: Option<f64>,
+}
+
 /// The most a model list may be: a long gateway's is a few hundred kilobytes.
 const LIST_CAP: usize = 8 * 1024 * 1024;
 /// Anthropic and Google page their lists; this many pages is far past any real one.
@@ -301,11 +325,16 @@ impl HttpProvider {
         }
     }
 
-    /// The ids of the models the provider offers, in its own order. It asks only the address the
-    /// provider was made with and its own origin; without a key (a server on this computer) no
-    /// credential header is sent at all. The error is a sentence for the user, with any echoed
-    /// key removed.
+    /// The ids of the models the provider offers, in its own order: [`Self::list_offers`] without
+    /// what it says of them.
     pub async fn list_models(&self) -> Result<Vec<String>, String> {
+        Ok(self.list_offers().await?.into_iter().map(|offer| offer.id).collect())
+    }
+
+    /// The models the provider offers, in its own order. It asks only the address the provider was
+    /// made with and its own origin; without a key (a server on this computer) no credential header
+    /// is sent at all. The error is a sentence for the user, with any echoed key removed.
+    pub async fn list_offers(&self) -> Result<Vec<Offer>, String> {
         if self.plan.is_some() {
             return Err(self.app.at_connections("Refresh ChatGPT models"));
         }
@@ -313,7 +342,7 @@ impl HttpProvider {
             .ok()
             .and_then(|url| url.host_str().map(str::to_string))
             .unwrap_or_else(|| self.base_url.clone());
-        let mut ids = Vec::new();
+        let mut offers: Vec<Offer> = Vec::new();
         let mut seen = HashSet::new();
         let mut seen_tokens = HashSet::new();
         let mut cursor: Option<String> = None;
@@ -377,16 +406,14 @@ impl HttpProvider {
             }
             let json: Value = serde_json::from_slice(&body)
                 .map_err(|_| format!("{host} answered, but not with a model list {} can read.", self.app.name()))?;
-            let before = ids.len();
-            for id in model_ids(&json) {
-                if seen.insert(id.clone()) {
-                    ids.push(id);
-                }
-            }
+            let before = offers.len();
+            // Its prices are per token. Nobody else's say what they are per.
+            let priced = self.host_is("openrouter.ai");
+            offers.extend(read_offers(&json, priced).filter(|offer| seen.insert(offer.id.clone())));
             match self.format {
                 WireFormat::AnthropicMessages => {
-                    let next = json["last_id"].as_str().map(str::to_string).or_else(|| ids.last().cloned());
-                    if json["has_more"].as_bool() != Some(true) || ids.len() == before || next == cursor {
+                    let next = json["last_id"].as_str().map(str::to_string).or_else(|| Some(offers.last()?.id.clone()));
+                    if json["has_more"].as_bool() != Some(true) || offers.len() == before || next == cursor {
                         break;
                     }
                     cursor = next;
@@ -406,26 +433,53 @@ impl HttpProvider {
                 _ => break,
             }
         }
-        if ids.is_empty() {
+        if offers.is_empty() {
             return Err(format!("{host} listed no models. Add them by hand."));
         }
-        Ok(ids)
+        Ok(offers)
     }
 }
 
-/// The ids in a model list, whichever shape it came in: OpenAI's `data[].id`, a `models[]` list
-/// of ids or names (Google's `models/` prefix taken off), or a bare array.
-fn model_ids(json: &Value) -> Vec<String> {
+/// The models in a list, whichever shape it came in: OpenAI's `data[]`, a `models[]` list (with
+/// Google's `models/` prefix taken off), or a bare array, of ids or of objects.
+fn read_offers(json: &Value, priced: bool) -> impl Iterator<Item = Offer> + '_ {
     let items = json["data"].as_array().or(json["models"].as_array()).or(json.as_array());
-    items
-        .into_iter()
-        .flatten()
-        .filter_map(|item| {
-            let id = item.as_str().or(item["id"].as_str()).or(item["name"].as_str())?.trim();
-            let id = id.strip_prefix("models/").unwrap_or(id);
-            (!id.is_empty()).then(|| id.to_string())
+    items.into_iter().flatten().filter_map(move |item| {
+        let id = item.as_str().or(item["id"].as_str()).or(item["name"].as_str())?.trim();
+        let id = id.strip_prefix("models/").unwrap_or(id);
+        if id.is_empty() {
+            return None;
+        }
+        let said = |keys: &[&str]| keys.iter().find_map(|key| item[*key].as_str()).map(str::trim);
+        let tokens = |keys: &[&str]| keys.iter().find_map(|key| item[*key].as_u64()).filter(|tokens| *tokens > 0);
+        // Where there is no id, the name was one.
+        let name = said(&["display_name", "displayName", "name"]).filter(|name| !name.is_empty() && !name.ends_with(id));
+        Some(Offer {
+            id: id.to_string(),
+            name: name.map(str::to_string),
+            // OpenRouter and most gateways, Groq and Vercel, vLLM, Mistral, Anthropic, Google.
+            context: tokens(&["context_length", "context_window", "max_model_len", "max_context_length", "max_input_tokens", "inputTokenLimit"]),
+            output: tokens(&["max_completion_tokens", "max_output_tokens", "outputTokenLimit"])
+                .or_else(|| item["top_provider"]["max_completion_tokens"].as_u64().filter(|tokens| *tokens > 0)),
+            charge: priced.then(|| charge(&item["pricing"])).flatten(),
         })
-        .collect()
+    })
+}
+
+/// OpenRouter's prices, which are text and per token. A router that picks the model itself has -1.
+fn charge(pricing: &Value) -> Option<Charge> {
+    let rate = |key: &str| {
+        let value = &pricing[key];
+        let dollars: f64 = value.as_str().and_then(|text| text.trim().parse().ok()).or_else(|| value.as_f64())?;
+        // 0.0000004 times a million isn't quite 0.4.
+        (dollars.is_finite() && dollars >= 0.0).then(|| (dollars * 1e12).round() / 1e6)
+    };
+    Some(Charge {
+        input: rate("prompt")?,
+        output: rate("completion")?,
+        cache_read: rate("input_cache_read"),
+        cache_write: rate("input_cache_write"),
+    })
 }
 
 /// A reply's body, refused past `cap` bytes (by its stated length, and again while reading).
@@ -1436,10 +1490,11 @@ mod tests {
 
     #[test]
     fn model_ids_come_from_every_common_shape() {
-        assert_eq!(model_ids(&serde_json::json!({"data": [{"id": "a"}, {"id": " "}, {"name": "b"}]})), ["a", "b"]);
-        assert_eq!(model_ids(&serde_json::json!({"models": [{"name": "models/gemini-3-pro"}, "c"]})), ["gemini-3-pro", "c"]);
-        assert_eq!(model_ids(&serde_json::json!(["x", {"id": "y"}, 3])), ["x", "y"]);
-        assert!(model_ids(&serde_json::json!({"object": "list"})).is_empty());
+        let ids = |json| read_offers(&json, false).map(|offer| offer.id).collect::<Vec<_>>();
+        assert_eq!(ids(serde_json::json!({"data": [{"id": "a"}, {"id": " "}, {"name": "b"}]})), ["a", "b"]);
+        assert_eq!(ids(serde_json::json!({"models": [{"name": "models/gemini-3-pro"}, "c"]})), ["gemini-3-pro", "c"]);
+        assert_eq!(ids(serde_json::json!(["x", {"id": "y"}, 3])), ["x", "y"]);
+        assert!(ids(serde_json::json!({"object": "list"})).is_empty());
     }
 
     #[tokio::test]
@@ -1450,6 +1505,45 @@ mod tests {
         let sent = seen.lock().unwrap()[0].to_ascii_lowercase();
         assert!(sent.starts_with("get /v1/models "));
         assert!(sent.contains("authorization: bearer sk-secret"));
+    }
+
+    #[test]
+    fn a_list_says_what_it_knows_of_its_models() {
+        let read = |json: Value, priced| read_offers(&json, priced).collect::<Vec<_>>();
+        let router = serde_json::json!({ "data": [
+            { "id": "anthropic/claude-opus-5.6", "name": "Anthropic: Claude Opus 5.6", "context_length": 1_000_000,
+              "top_provider": { "context_length": 1_000_000, "max_completion_tokens": 128_000 },
+              "pricing": { "prompt": "0.000004", "completion": "0.00002", "input_cache_read": "0.0000002" } },
+            { "id": "openrouter/auto", "name": "Auto Router", "pricing": { "prompt": "-1", "completion": "-1" } },
+            { "id": "some/model:free", "pricing": { "prompt": "0", "completion": "0" } },
+            { "id": "some/other", "context_length": 0, "pricing": { "prompt": "soon" } },
+        ] });
+        let offers = read(router.clone(), true);
+        let opus = Charge { input: 4.0, output: 20.0, cache_read: Some(0.2), cache_write: None };
+        assert_eq!(
+            offers[0],
+            Offer {
+                id: "anthropic/claude-opus-5.6".into(),
+                name: Some("Anthropic: Claude Opus 5.6".into()),
+                context: Some(1_000_000),
+                output: Some(128_000),
+                charge: Some(opus),
+            }
+        );
+        assert_eq!(offers[1].charge, None, "it depends on the model it picks");
+        assert_eq!(offers[2].charge, Some(Charge::default()), "free is a price");
+        assert_eq!((offers[3].context, offers[3].charge), (None, None));
+        assert!(read(router, false).iter().all(|offer| offer.charge.is_none()), "another's may be per million");
+
+        let of = |json| read(json, false).remove(0);
+        let google = of(serde_json::json!({ "models": [
+            { "name": "models/gemini-4-neon", "displayName": "Gemini 4 Neon", "inputTokenLimit": 1_048_576, "outputTokenLimit": 65_536 }
+        ] }));
+        assert_eq!((&*google.id, google.name.as_deref()), ("gemini-4-neon", Some("Gemini 4 Neon")));
+        assert_eq!((google.context, google.output), (Some(1_048_576), Some(65_536)));
+        let local = of(serde_json::json!([{ "id": "qwen3:32b", "name": "qwen3:32b", "max_model_len": 32_768 }]));
+        assert_eq!((local.name, local.context), (None, Some(32_768)), "its id again is no name");
+        assert_eq!(of(serde_json::json!(["bare"])), Offer { id: "bare".into(), ..Offer::default() });
     }
 
     #[tokio::test]

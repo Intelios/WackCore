@@ -497,7 +497,7 @@ fn with_hour_writes(mut price: Price) -> Price {
 }
 
 /// A `cost`, when it says what input and output cost. Anything odd in it is unknown.
-fn price(cost: Option<&Value>) -> Option<Price> {
+pub(crate) fn price(cost: Option<&Value>) -> Option<Price> {
     let cost = cost?;
     let rate = |from: &Value, key: &str| from.get(key).and_then(Value::as_f64).filter(|rate| (0.0..=MAX_RATE).contains(rate));
     let rates = Rates {

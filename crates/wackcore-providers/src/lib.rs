@@ -45,7 +45,7 @@ use async_trait::async_trait;
 pub use error::{ErrorKind, LlmError};
 pub use extras::{After, Answer, Arrivals, Cache, CachePoint, Details, Extras, Keep, Routing, Sampling, Takes, Thinking};
 pub use wackcore_identity::AppIdentity;
-pub use http::{CHATGPT_API, CHATGPT_LIMIT, ChatGptSession, HttpProvider, plan_error};
+pub use http::{CHATGPT_API, CHATGPT_LIMIT, Charge, ChatGptSession, HttpProvider, Offer, plan_error};
 pub use model::{
     Block, Delta, Effort, Image, Message, Request, Response, Role, StopReason, SystemPart, ToolDef, Usage, WireFormat,
 };

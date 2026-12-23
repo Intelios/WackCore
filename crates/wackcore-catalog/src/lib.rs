@@ -22,7 +22,8 @@
 //!   can leave the `download` feature out and fetch [`SOURCE`] itself.
 //! - **Models that can't call tools** are no use to an agent, so [`bundled`] and [`import`] leave
 //!   them out. [`bundled_all`] and [`import_all`] have them, for an app that only talks.
-//! - **Prices** are a list of their own, in [`prices`].
+//! - **Prices.** A [`Listing`] has what its own provider charges today. What a model costs at its
+//!   maker's, and what it did before, is a list of its own, in [`prices`].
 
 use std::sync::{Arc, OnceLock};
 
@@ -132,6 +133,10 @@ pub struct Listing {
     /// When it came out ("2026-11-09"): among equally good matches, the newest comes first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub released: Option<String>,
+    /// What this provider charges for it, in US dollars per million tokens. The feed has zero both
+    /// for a free model and for one that a subscription pays for, so those are unknown here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price: Option<prices::Price>,
 }
 
 fn is_false(value: &bool) -> bool {
