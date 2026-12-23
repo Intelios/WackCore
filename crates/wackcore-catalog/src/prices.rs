@@ -880,7 +880,7 @@ mod tests {
             assert!(listed.was.windows(2).all(|pair| pair[0].until < pair[1].until), "{name}");
         }
         assert!(prices.weights.len() > 600 && prices.weights.keys().all(|name| &spell(name) == name), "{} names", prices.weights.len());
-        for (name, open) in [("claude-opus-5.5", false), ("glm-5.3", true), ("glm-5.4", false), ("gpt-oss:120b", true), ("muse-spark-open", true), ("gemma4:31b", true), ("beam:cloud", true)] {
+        for (name, open) in [("claude-opus-5.5", false), ("glm-5.3", true), ("glm-5.4", true), ("gpt-oss:120b", true), ("muse-spark-open", true), ("gemma4:31b", true), ("beam:cloud", true)] {
             assert_eq!(prices.open_weights(name), Some(open), "{name}");
         }
         for (name, from) in [("claude-opus-5-5", "anthropic"), ("gpt-6-1-sol", "openai"), ("gemini-4-neon", "google"), ("glm-5-3", "zai")] {
