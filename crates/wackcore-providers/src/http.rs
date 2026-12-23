@@ -9,6 +9,7 @@ use std::{
 use async_trait::async_trait;
 use futures::StreamExt;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
@@ -281,27 +282,34 @@ fn encode_path_segment(segment: &str) -> String {
     out
 }
 
-/// A model as the provider that offers it describes it. Many say nothing beside its id.
-#[derive(Clone, Debug, Default, PartialEq)]
+/// A model as the provider that offers it describes it. Many say nothing beside its id. An app can
+/// store the list, to have something to show before the next one is there.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Offer {
     pub id: String,
     /// What it is called there, where that is more than its id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// The context window, in tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<u64>,
     /// The most it writes in one reply, in tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<u64>,
     /// What it costs there now. Only OpenRouter's is read: other lists have prices in units of
     /// their own, and the catalogue knows those.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub charge: Option<Charge>,
 }
 
 /// US dollars per million tokens. Nothing is free, and not unknown.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Charge {
     pub input: f64,
     pub output: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_read: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_write: Option<f64>,
 }
 
@@ -1530,6 +1538,7 @@ mod tests {
                 charge: Some(opus),
             }
         );
+        assert_eq!(serde_json::from_str::<Vec<Offer>>(&serde_json::to_string(&offers).unwrap()).unwrap(), offers);
         assert_eq!(offers[1].charge, None, "it depends on the model it picks");
         assert_eq!(offers[2].charge, Some(Charge::default()), "free is a price");
         assert_eq!((offers[3].context, offers[3].charge), (None, None));
