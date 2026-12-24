@@ -42,7 +42,9 @@ static MODEL_FAMILY_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Brand::Yi, r"(?i)(?:^|[^a-z0-9])(yi)(?:$|[^a-z])"),
         rule(Brand::Stepfun, r"(?i)(?:^|[^a-z0-9])(step-[123])(?:$|[^a-z0-9])|(?:^|/)(step-\d)"),
         rule(Brand::Nvidia, r"(?i)(?:^|[^a-z0-9])(nemotron)(?:$|[^a-z])"),
-        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(nova|titan|bedrock)(?:$|[^a-z])|(?:^|/)(ergo)(?:$|:|-\d)"),
+        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(nova|titan|bedrock)(?:$|[^a-z])"),
+        rule(Brand::Ergo, r"(?i)(?:^|[/.])(ergo)(?:$|\s|:|-\d)|(?:^|[^a-z0-9])amazon[-_. /]+?(ergo)(?:$|\s|:|-\d)"),
+        rule(Brand::Subquadratic, r"(?i)(?:^|[^a-z0-9])(subquadratic|subq)(?:$|[^a-z])"),
         rule(Brand::Perplexity, r"(?i)(?:^|[^a-z0-9])(sonar)(?:$|[^a-z])"),
         rule(Brand::Hunyuan, r"(?i)(?:^|[^a-z0-9])(hunyuan)(?:$|[^a-z])|(?:^|/)(hy\d)|(混元)"),
         rule(Brand::Ernie, r"(?i)(?:^|[^a-z0-9])(ernie|wenxin|cobuddy)(?:$|[^a-z])|(文心)"),
@@ -82,6 +84,7 @@ static VENDOR_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Brand::Longcat, r"(?i)(?:^|[^a-z0-9])(meituan)(?:$|[^a-z0-9])"),
         // Only as a vendor: Reflection-70B is a fine-tune by someone else.
         rule(Brand::Reflection, r"(?i)^(reflection)(?:/|$)"),
+        rule(Brand::Subquadratic, r"(?i)(?:^|[^a-z0-9])(subquadratic|subq)(?:$|[^a-z0-9])"),
     ]
 });
 
@@ -133,6 +136,7 @@ fn host_brand(base_url: &str) -> Option<Brand> {
         "api.minimax.chat" | "api.minimaxi.chat" | "api.minimax.io" => Some(Brand::Minimax),
         "api.stepfun.com" => Some(Brand::Stepfun),
         "api.lingyiwanwu.com" => Some(Brand::Yi),
+        "api.subq.ai" => Some(Brand::Subquadratic),
         _ => None,
     }
 }
@@ -230,11 +234,15 @@ mod tests {
         assert_eq!(resolve("bytedance/seed-coder", None, "OpenRouter", ""), Some(Brand::Doubao));
         assert_eq!(resolve("minimax/minimax-m1", None, "OpenRouter", ""), Some(Brand::Minimax));
         assert_eq!(resolve("huggingface/smollm3", None, "OpenRouter", ""), Some(Brand::Huggingface));
+        assert_eq!(resolve("amazon-ergo-1.0", None, "Amazon Bedrock", ""), Some(Brand::Ergo));
+        assert_eq!(resolve("subq-savant-1.4", None, "OpenRouter", "https://openrouter.ai/api/v1"), Some(Brand::Subquadratic));
+        assert_eq!(resolve("subquadratic/subq-savant-1.4", None, "OpenRouter", ""), Some(Brand::Subquadratic));
 
         // Direct provider hosts resolve even for unknown preview model IDs.
         assert_eq!(resolve("internal-preview-v2", None, "Work", "https://api.anthropic.com"), Some(Brand::Claude));
         assert_eq!(resolve("internal-preview-v2", None, "Work", "https://api.openai.com/v1"), Some(Brand::Openai));
         assert_eq!(resolve("internal-preview-v2", None, "Work", "https://api.x.ai/v1"), Some(Brand::Grok));
+        assert_eq!(resolve("internal-preview-v2", None, "Work", "https://api.subq.ai/v1"), Some(Brand::Subquadratic));
 
         // Gateways and unknown custom models return None (nothing drawn).
         assert_eq!(resolve("custom-finetune", None, "OpenRouter", "https://openrouter.ai/api/v1"), None);
@@ -250,9 +258,14 @@ mod tests {
         for (name, brand) in [
             ("hy4:cloud", Brand::Hunyuan),
             ("tencent/hy3-preview", Brand::Hunyuan),
-            ("ergo:cloud", Brand::Nova),
-            ("amazon-ergo-1.0", Brand::Nova),
-            ("ergo-1.0", Brand::Nova),
+            ("ergo:cloud", Brand::Ergo),
+            ("amazon-ergo-1.0", Brand::Ergo),
+            ("Amazon Ergo 1.0", Brand::Ergo),
+            ("us.amazon.ergo-1.0", Brand::Ergo),
+            ("ergo-1.0", Brand::Ergo),
+            ("subq-savant-1.4", Brand::Subquadratic),
+            ("subq-snap-1.3", Brand::Subquadratic),
+            ("SubQ Savant 1.5", Brand::Subquadratic),
             ("step-5-preview-free", Brand::Stepfun),
             ("step-1o-turbo-vision", Brand::Stepfun),
             ("muse-spark-1.3-contributor-free", Brand::Meta),
@@ -269,7 +282,7 @@ mod tests {
         ] {
             assert_eq!(for_model(name), Some(brand), "{name}");
         }
-        for name in ["ox-alpha", "cat-jam-free", "compactor", "ergonomic-7b", "my-ergo-1", "cogito-ergo", "beam-search", "reflection-70b", "muse", "bemuse-spark", "seed-data", "first-step-5", "shy4", "mail-code", ""] {
+        for name in ["ox-alpha", "cat-jam-free", "compactor", "ergonomic-7b", "my-ergo-1", "cogito-ergo", "savant-1.4", "subquery-7b", "beam-search", "reflection-70b", "muse", "bemuse-spark", "seed-data", "first-step-5", "shy4", "mail-code", ""] {
             assert_eq!(for_model(name), None, "{name}");
         }
     }
@@ -289,6 +302,8 @@ mod tests {
             match for_model(id) {
                 None => assert!(UNKNOWN.contains(&model.id.as_str()), "{} has no logo", model.id),
                 Some(Brand::Gemma) if brand == Brand::Gemini => {}
+                // Amazon's Ergo has a mark of its own.
+                Some(Brand::Ergo) if brand == Brand::Nova => {}
                 // NVIDIA names its versions of other makers' open models after both.
                 Some(_) if brand == Brand::Nvidia => {}
                 Some(found) => assert_eq!(found, brand, "{}", model.id),

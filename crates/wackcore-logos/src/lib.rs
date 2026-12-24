@@ -66,11 +66,13 @@ pub enum Brand {
     Huggingface,
     Longcat,
     Reflection,
+    Ergo,
+    Subquadratic,
 }
 
 impl Brand {
     /// Every supported brand, in display order.
-    pub const ALL: [Brand; 27] = [
+    pub const ALL: [Brand; 29] = [
         Brand::Claude,
         Brand::Gemini,
         Brand::Gemma,
@@ -98,6 +100,8 @@ impl Brand {
         Brand::Huggingface,
         Brand::Longcat,
         Brand::Reflection,
+        Brand::Ergo,
+        Brand::Subquadratic,
     ];
 
     /// Its name, as its maker writes it.
@@ -130,6 +134,8 @@ impl Brand {
             Brand::Huggingface => "Hugging Face",
             Brand::Longcat => "LongCat",
             Brand::Reflection => "Reflection",
+            Brand::Ergo => "Ergo",
+            Brand::Subquadratic => "Subquadratic",
         }
     }
 
@@ -172,6 +178,8 @@ impl Brand {
                 Ground::Dark => include_str!("../logos/longcat-dark.svg"),
             },
             Brand::Reflection => include_str!("../logos/reflection.svg"),
+            Brand::Ergo => include_str!("../logos/ergo.svg"),
+            Brand::Subquadratic => include_str!("../logos/subquadratic.svg"),
         }
     }
 
