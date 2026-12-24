@@ -186,6 +186,13 @@ impl HttpProvider {
         Ok(client)
     }
 
+    /// Sets up what requests go through, which takes about a third of a second the first time on a
+    /// Tokio runtime. An app that has this done when it starts spares somebody's first message the
+    /// wait. It asks nobody for anything.
+    pub fn prepare(&self) -> Result<(), String> {
+        self.client().map(drop).map_err(|error| error.message)
+    }
+
     /// The resolved base URL this provider sends requests to.
     pub fn base_url(&self) -> &str {
         &self.base_url
