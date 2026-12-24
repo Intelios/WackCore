@@ -42,7 +42,7 @@ static MODEL_FAMILY_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Brand::Yi, r"(?i)(?:^|[^a-z0-9])(yi)(?:$|[^a-z])"),
         rule(Brand::Stepfun, r"(?i)(?:^|[^a-z0-9])(step-[123])(?:$|[^a-z0-9])|(?:^|/)(step-\d)"),
         rule(Brand::Nvidia, r"(?i)(?:^|[^a-z0-9])(nemotron)(?:$|[^a-z])"),
-        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(nova|titan|bedrock)(?:$|[^a-z])"),
+        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(nova|titan)(?:$|[^a-z])"),
         rule(Brand::Ergo, r"(?i)(?:^|[/.])(ergo)(?:$|\s|:|-\d)|(?:^|[^a-z0-9])amazon[-_. /]+?(ergo)(?:$|\s|:|-\d)"),
         rule(Brand::Subquadratic, r"(?i)(?:^|[^a-z0-9])(subquadratic|subq)(?:$|[^a-z])"),
         rule(Brand::Perplexity, r"(?i)(?:^|[^a-z0-9])(sonar)(?:$|[^a-z])"),
@@ -76,7 +76,7 @@ static VENDOR_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Brand::Yi, r"(?i)(?:^|[^a-z0-9])(zeroone|01[.-]ai)(?:$|[^a-z0-9])|(零一万物)"),
         rule(Brand::Stepfun, r"(?i)(?:^|[^a-z0-9])(stepfun)(?:$|[^a-z0-9])|(阶跃星辰)"),
         rule(Brand::Nvidia, r"(?i)(?:^|[^a-z0-9])(nvidia)(?:$|[^a-z0-9])"),
-        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(amazon|aws)(?:$|[^a-z0-9])"),
+        rule(Brand::Nova, r"(?i)(?:^|[^a-z0-9])(amazon|aws|bedrock)(?:$|[^a-z0-9])"),
         rule(Brand::Perplexity, r"(?i)(?:^|[^a-z0-9])(perplexity)(?:$|[^a-z0-9])"),
         rule(Brand::Hunyuan, r"(?i)(?:^|[^a-z0-9])(tencent)(?:$|[^a-z0-9])"),
         rule(Brand::Ernie, r"(?i)(?:^|[^a-z0-9])(baidu)(?:$|[^a-z0-9])"),
@@ -235,6 +235,8 @@ mod tests {
         assert_eq!(resolve("minimax/minimax-m1", None, "OpenRouter", ""), Some(Brand::Minimax));
         assert_eq!(resolve("huggingface/smollm3", None, "OpenRouter", ""), Some(Brand::Huggingface));
         assert_eq!(resolve("amazon-ergo-1.0", None, "Amazon Bedrock", ""), Some(Brand::Ergo));
+        assert_eq!(resolve("bedrock/us.amazon.ergo-1.0", None, "Amazon Bedrock", ""), Some(Brand::Ergo));
+        assert_eq!(resolve("bedrock/anthropic.claude-opus-5-5-v1:0", None, "Amazon Bedrock", ""), Some(Brand::Claude));
         assert_eq!(resolve("subq-savant-1.4", None, "OpenRouter", "https://openrouter.ai/api/v1"), Some(Brand::Subquadratic));
         assert_eq!(resolve("subquadratic/subq-savant-1.4", None, "OpenRouter", ""), Some(Brand::Subquadratic));
 
