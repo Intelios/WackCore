@@ -35,7 +35,7 @@ Paths below are for this Mac. The ecosystem folder is `~/Documents/Projects/Wack
 | WackCore | `.` | Shared Rust library for LLM applications. |
 | WackCode | `../WackCode` | Native macOS coding assistant built with Rust and GPUI. |
 | WackChatter | `../WackChatter` | Roleplay and character chat. Version 4 is being built with Rust and Rune on its `4.0` branch. |
-| WackChatter 3 | `../WackChatter-3` | The version people use, built with Bun, React and TypeScript, to read from. |
+| WackChatter 3 | branch `3.0-Legacy` of `../WackChatter` | The version people use, built with Bun, React and TypeScript, to read from. |
 | TokenTrail | `../../../GitHub/TokenTrail` | AI usage and cost tracker. The TokenTrail 2 checkout uses Rust and Rune. |
 
 TokenTrail remains at `~/Documents/GitHub/TokenTrail` while work on it continues. Leave it there. The older `~/Documents/GitHub/wackcode-legacy` checkout is a linked Git worktree of WackCode. Use the native WackCode checkout above as the reference for extraction.
