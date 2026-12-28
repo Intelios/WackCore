@@ -336,7 +336,7 @@ impl Decoder {
             "response.output_item.added" => {
                 let item = &data["item"];
                 if item["type"] == "function_call" {
-                    let call_id = text(&item["call_id"]);
+                    let call_id = crate::model::own_call_id(&text(&item["call_id"]), self.call_ids.values().map(String::as_str));
                     self.call_ids.insert(text(&item["id"]), call_id.clone());
                     deltas(Delta::ToolStart { id: call_id, name: text(&item["name"]) });
                 }
@@ -418,8 +418,12 @@ impl Decoder {
                 }
                 "function_call" => {
                     called = true;
+                    let others = content.iter().filter_map(|block| match block {
+                        Block::ToolUse { id, .. } => Some(id.as_str()),
+                        _ => None,
+                    });
                     content.push(Block::ToolUse {
-                        id: text(&item["call_id"]),
+                        id: crate::model::own_call_id(&text(&item["call_id"]), others),
                         name: text(&item["name"]),
                         input: tool_input(item["arguments"].as_str().unwrap_or_default()),
                     });
@@ -745,5 +749,47 @@ data: {"type":"response.completed","response":{"status":"completed","usage":{"in
             decoder.event(&json!({ "type": format!("response.{}", response["status"].as_str().unwrap()), "response": response }), &|_| {}).unwrap();
             assert_eq!(decoder.finish().unwrap().stop, stop, "{response}");
         }
+    }
+
+    /// Some servers give every call of a reply the same id, and no result could be told from another then.
+    #[test]
+    fn two_calls_of_a_reply_never_share_an_id() {
+        let stream = r#"event: response.output_item.added
+data: {"type":"response.output_item.added","item":{"id":"fc_1","type":"function_call","call_id":"call","name":"read"}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","delta":"{\"path\":\"a.rs\"}"}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","item":{"id":"fc_1","type":"function_call","call_id":"call","name":"read","arguments":"{\"path\":\"a.rs\"}"}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","item":{"id":"fc_2","type":"function_call","call_id":"call","name":"ls"}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","item_id":"fc_2","delta":"{\"path\":\"src\"}"}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","item":{"id":"fc_2","type":"function_call","call_id":"call","name":"ls","arguments":"{\"path\":\"src\"}"}}
+
+event: response.completed
+data: {"type":"response.completed","response":{"status":"completed"}}
+
+"#;
+        let collected = testing::Collected::default();
+        let mut decoder = Decoder::default();
+        for event in testing::events(stream) {
+            decoder.event(&event, &|delta| collected.push(delta)).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        let calls: Vec<_> = response.message.tool_uses().map(|(id, name, input)| (id, name, input["path"].as_str())).collect();
+        assert_eq!(calls, [("call", "read", Some("a.rs")), ("call_2", "ls", Some("src"))]);
+        let deltas = collected.0.lock().unwrap();
+        let started: Vec<_> = deltas.iter().filter_map(|delta| if let Delta::ToolStart { id, name } = delta { Some((id.as_str(), name.as_str())) } else { None }).collect();
+        assert_eq!(started, [("call", "read"), ("call_2", "ls")]);
+        let written = |of: &str| -> String {
+            deltas.iter().filter_map(|delta| if let Delta::ToolInput { id, json } = delta { (id == of).then_some(json.as_str()) } else { None }).collect()
+        };
+        assert!(written("call").contains("a.rs") && written("call_2").contains("src"));
     }
 }

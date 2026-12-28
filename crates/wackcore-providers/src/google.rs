@@ -504,7 +504,14 @@ impl Decoder {
             } else if let Some(fc) = part.get("functionCall").filter(|fc| fc.is_object()) {
                 let name = fc["name"].as_str().unwrap_or_default().to_string();
                 let server_id = fc["id"].as_str().filter(|id| !id.is_empty()).map(str::to_string);
-                let id = server_id.clone().unwrap_or_else(synthetic_call_id);
+                let others = self.pieces.iter().filter_map(|piece| match piece {
+                    Piece::ToolUse { id, .. } => Some(id.as_str()),
+                    _ => None,
+                });
+                let id = match &server_id {
+                    Some(id) => crate::model::own_call_id(id, others),
+                    None => synthetic_call_id(),
+                };
                 let input = fc.get("args").cloned().filter(Value::is_object).unwrap_or_else(|| json!({}));
                 deltas(Delta::ToolStart { id: id.clone(), name: name.clone() });
                 deltas(Delta::ToolInput { id: id.clone(), json: input.to_string() });
@@ -945,5 +952,28 @@ data: {"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP
             let name = |at: usize| sent["contents"][at]["parts"][0]["functionResponse"]["name"].clone();
             assert_eq!([name(2), name(4)], ["edit", "read"]);
         }
+    }
+
+    /// Some servers give every call of a reply the same id, and no result could be told from another then.
+    #[test]
+    fn two_calls_of_a_reply_never_share_an_id() {
+        let stream = r#"data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call","name":"read","args":{"path":"a.rs"}}},{"functionCall":{"id":"call","name":"ls","args":{"path":"src"}}}]},"finishReason":"STOP"}]}
+
+"#;
+        let collected = testing::Collected::default();
+        let mut decoder = Decoder::default();
+        for event in testing::events(stream) {
+            decoder.event(&event, &|delta| collected.push(delta)).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        let calls: Vec<_> = response.message.tool_uses().map(|(id, name, input)| (id, name, input["path"].as_str())).collect();
+        assert_eq!(calls, [("call", "read", Some("a.rs")), ("call_2", "ls", Some("src"))]);
+        let deltas = collected.0.lock().unwrap();
+        let started: Vec<_> = deltas.iter().filter_map(|delta| if let Delta::ToolStart { id, name } = delta { Some((id.as_str(), name.as_str())) } else { None }).collect();
+        assert_eq!(started, [("call", "read"), ("call_2", "ls")]);
+        let written = |of: &str| -> String {
+            deltas.iter().filter_map(|delta| if let Delta::ToolInput { id, json } = delta { (id == of).then_some(json.as_str()) } else { None }).collect()
+        };
+        assert!(written("call").contains("a.rs") && written("call_2").contains("src"));
     }
 }

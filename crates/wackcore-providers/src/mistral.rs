@@ -262,6 +262,8 @@ fn hash_base62_9(input: &str, salt: u64) -> String {
 
 #[derive(Default)]
 struct Call {
+    /// As the server has it, which may be another call's too.
+    sent_id: String,
     id: String,
     name: String,
     arguments: String,
@@ -323,11 +325,16 @@ impl Decoder {
             }
         }
         for call in delta["tool_calls"].as_array().into_iter().flatten() {
-            let slot = crate::model::call_slot(&self.calls, call, |entry| entry.id.as_str());
-            let entry = self.calls.entry(slot).or_default();
-            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty()) {
-                entry.id = id.to_string();
+            let slot = crate::model::call_slot(&self.calls, call, |entry| entry.sent_id.as_str());
+            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty())
+                && self.calls.get(&slot).is_none_or(|entry| entry.sent_id != id)
+            {
+                let others = self.calls.iter().filter(|(other, _)| **other != slot).map(|(_, call)| call.id.as_str());
+                let own = crate::model::own_call_id(id, others);
+                let entry = self.calls.entry(slot).or_default();
+                (entry.sent_id, entry.id) = (id.to_string(), own);
             }
+            let entry = self.calls.entry(slot).or_default();
             if let Some(name) = call["function"]["name"].as_str().filter(|name| !name.is_empty()) {
                 crate::model::merge_name(&mut entry.name, name);
             }
@@ -538,5 +545,34 @@ data: [DONE]
         for sent in [body(&request), answer_body(&request, &Extras::default(), &compat)] {
             assert_eq!([&sent["messages"][2]["name"], &sent["messages"][4]["name"]], ["edit", "read"]);
         }
+    }
+
+    /// Some servers give every call of a reply the same id, and no result could be told from another then.
+    #[test]
+    fn two_calls_of_a_reply_never_share_an_id() {
+        let stream = r#"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call","function":{"name":"read","arguments":"{\"path\":"}},{"index":1,"id":"call","function":{"name":"ls","arguments":"{\"path\":"}}]}}]}
+
+data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call","function":{"arguments":"\"a.rs\"}"}},{"index":1,"id":"call","function":{"arguments":"\"src\"}"}}]}}]}
+
+data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+
+"#;
+        let collected = testing::Collected::default();
+        let mut decoder = Decoder::default();
+        for event in testing::events(stream) {
+            decoder.event(&event, &|delta| collected.push(delta)).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        let calls: Vec<_> = response.message.tool_uses().map(|(id, name, input)| (id, name, input["path"].as_str())).collect();
+        assert_eq!(calls, [("call", "read", Some("a.rs")), ("call_2", "ls", Some("src"))]);
+        let deltas = collected.0.lock().unwrap();
+        let started: Vec<_> = deltas.iter().filter_map(|delta| if let Delta::ToolStart { id, name } = delta { Some((id.as_str(), name.as_str())) } else { None }).collect();
+        assert_eq!(started, [("call", "read"), ("call_2", "ls")]);
+        let written = |of: &str| -> String {
+            deltas.iter().filter_map(|delta| if let Delta::ToolInput { id, json } = delta { (id == of).then_some(json.as_str()) } else { None }).collect()
+        };
+        assert!(written("call").contains("a.rs") && written("call_2").contains("src"));
     }
 }

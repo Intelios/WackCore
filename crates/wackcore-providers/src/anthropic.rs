@@ -360,7 +360,12 @@ impl Decoder {
                         signature: start["signature"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
                     },
                     "tool_use" => {
-                        let (id, name) = (text(&start["id"]), text(&start["name"]));
+                        let others = self.blocks.iter().flatten().filter_map(|block| match block {
+                            Partial::ToolUse { id, .. } => Some(id.as_str()),
+                            _ => None,
+                        });
+                        let id = crate::model::own_call_id(&text(&start["id"]), others);
+                        let name = text(&start["name"]);
                         deltas(Delta::ToolStart { id: id.clone(), name: name.clone() });
                         Partial::ToolUse { id, name, json: String::new() }
                     }
@@ -821,5 +826,47 @@ data: {"type":"message_stop"}
         let event = json!({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}});
         let error = Decoder::default().event(&event, &|_| {}).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Unavailable);
+    }
+
+    /// Some servers give every call of a reply the same id, and no result could be told from another then.
+    #[test]
+    fn two_calls_of_a_reply_never_share_an_id() {
+        let stream = r#"event: message_start
+data: {"type":"message_start","message":{"usage":{"input_tokens":1}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call","name":"read","input":{}}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"path\":\"a.rs\"}"}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call","name":"ls","input":{}}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"path\":\"src\"}"}}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":2}}
+
+event: message_stop
+data: {"type":"message_stop"}
+
+"#;
+        let collected = testing::Collected::default();
+        let mut decoder = Decoder::default();
+        for event in testing::events(stream) {
+            decoder.event(&event, &|delta| collected.push(delta)).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        let calls: Vec<_> = response.message.tool_uses().map(|(id, name, input)| (id, name, input["path"].as_str())).collect();
+        assert_eq!(calls, [("call", "read", Some("a.rs")), ("call_2", "ls", Some("src"))]);
+        let deltas = collected.0.lock().unwrap();
+        let started: Vec<_> = deltas.iter().filter_map(|delta| if let Delta::ToolStart { id, name } = delta { Some((id.as_str(), name.as_str())) } else { None }).collect();
+        assert_eq!(started, [("call", "read"), ("call_2", "ls")]);
+        let written = |of: &str| -> String {
+            deltas.iter().filter_map(|delta| if let Delta::ToolInput { id, json } = delta { (id == of).then_some(json.as_str()) } else { None }).collect()
+        };
+        assert!(written("call").contains("a.rs") && written("call_2").contains("src"));
     }
 }
