@@ -18,6 +18,7 @@ use crate::{
     extras::number,
     generations::Gemini,
     google::SKIP_THOUGHT_SIGNATURE,
+    ids::CallIds,
     layout::{Layout, Speaker, signed},
     model::{format_tool_error, synthetic_call_id},
     thoughts::Thoughts,
@@ -55,8 +56,9 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
     if !system.is_empty() {
         messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
     }
+    let mut ids = compat.chat_checks_call_ids.then(CallIds::default);
     for message in &request.messages {
-        push_message(message, compat, None, &mut messages);
+        push_message(message, compat, None, &mut ids, &mut messages);
     }
     body.insert("messages".into(), Value::Array(messages));
 
@@ -264,6 +266,7 @@ fn answer_messages(request: &Request, extras: &Extras, compat: &Compat) -> Vec<V
     let claude = compat.takes_cache_points(WireFormat::OpenaiChat);
     let mut layout = Layout::new(request, extras, WireFormat::OpenaiChat, compat.places);
     let source = Source::new(request, compat);
+    let mut ids = compat.chat_checks_call_ids.then(CallIds::default);
     let mut messages = Vec::new();
     let mut system: Vec<String> =
         request.system.iter().filter(|part| !part.text.is_empty()).map(|part| part.text.clone()).collect();
@@ -297,7 +300,7 @@ fn answer_messages(request: &Request, extras: &Extras, compat: &Compat) -> Vec<V
         };
         match turn.speaker {
             Speaker::System => messages.push(json!({ "role": "system", "content": message.text() })),
-            Speaker::User | Speaker::Assistant => push_message(message, compat, Some(&source), &mut messages),
+            Speaker::User | Speaker::Assistant => push_message(message, compat, Some(&source), &mut ids, &mut messages),
         }
         let sent = &mut messages[before..];
         if let Some(name) = turn.name.filter(|_| !claude) {
@@ -403,8 +406,8 @@ fn mark_last_text(message: &mut Value, cache_control: &Value) -> bool {
 }
 
 /// `source` is where the request is going, for one that minds who wrote the replies in it
-/// ([`answer_body`]).
-fn push_message(message: &Message, compat: &Compat, source: Option<&Source>, out: &mut Vec<Value>) {
+/// ([`answer_body`]), and `ids` what calls are sent under, for a model that minds that.
+fn push_message(message: &Message, compat: &Compat, source: Option<&Source>, ids: &mut Option<CallIds>, out: &mut Vec<Value>) {
     match message.role {
         Role::Assistant => {
             let text = message.text();
@@ -462,14 +465,15 @@ fn push_message(message: &Message, compat: &Compat, source: Option<&Source>, out
                 None
             };
 
-            let unsigned = source.is_some() && compat.chat_signs_calls && extra_by_call.is_empty();
+            let unsigned = source.is_some() && compat.chat_signs_calls && !compat.openrouter && extra_by_call.is_empty();
             let calls: Vec<Value> = message
                 .tool_uses()
                 .enumerate()
                 .map(|(at, (id, name, input))| {
                     let arguments = if input.is_object() { input.to_string() } else { "{}".to_string() };
+                    let sent_as = ids.as_mut().map_or_else(|| id.to_string(), |ids| ids.call(id));
                     let mut call =
-                        json!({ "id": id, "type": "function", "function": { "name": name, "arguments": arguments } });
+                        json!({ "id": sent_as, "type": "function", "function": { "name": name, "arguments": arguments } });
                     if compat.replay_tool_call_extra_content
                         && let Some(extra) = extra_by_call.get(id)
                     {
@@ -488,7 +492,10 @@ fn push_message(message: &Message, compat: &Compat, source: Option<&Source>, out
             if let Some((field, reasoning)) = reasoning {
                 entry[field] = reasoning;
             }
-            if !calls.is_empty() {
+            if let Some(first) = calls.first() {
+                if source.is_some() && compat.chat_signs_calls && compat.openrouter {
+                    sign_for_openrouter(&mut entry, &first["id"]);
+                }
                 entry["tool_calls"] = Value::Array(calls);
             }
             out.push(entry);
@@ -503,6 +510,7 @@ fn push_message(message: &Message, compat: &Compat, source: Option<&Source>, out
             for block in &message.content {
                 match block {
                     Block::ToolResult { tool_use_id, content, is_error, images } => {
+                        let tool_use_id = ids.as_ref().map_or_else(|| tool_use_id.clone(), |ids| ids.result(tool_use_id));
                         let content = if *is_error { format_tool_error(content) } else { content.clone() };
                         out.push(json!({ "role": "tool", "tool_call_id": tool_use_id, "content": content }));
                         for image in images {
@@ -522,6 +530,25 @@ fn push_message(message: &Message, compat: &Compat, source: Option<&Source>, out
                 _ => out.push(json!({ "role": "user", "content": parts })),
             }
         }
+    }
+}
+
+/// Google's stand-in for a signature, the way OpenRouter takes it: with the reasoning, once for the
+/// whole reply, under the id of its first call. A reply that is signed is left as it is.
+fn sign_for_openrouter(reply: &mut Value, first_call: &Value) {
+    if !reply["reasoning_details"].is_array() {
+        reply["reasoning_details"] = json!([]);
+    }
+    if let Value::Array(details) = &mut reply["reasoning_details"]
+        && !details.iter().any(|detail| detail["type"] == "reasoning.encrypted")
+    {
+        details.push(json!({
+            "type": "reasoning.encrypted",
+            "data": SKIP_THOUGHT_SIGNATURE,
+            "id": first_call,
+            "format": "google-gemini-v1",
+            "index": 0,
+        }));
     }
 }
 
@@ -690,7 +717,11 @@ impl Decoder {
             content.push(Block::Text { text: self.text });
         }
         let mut called = false;
-        for (_index, call) in self.calls {
+        for call in self.calls.into_values() {
+            // The reply ended before it said what it was calling. Sent back, no server would take that.
+            if call.name.is_empty() {
+                continue;
+            }
             called = true;
             // Some servers send no call id; the pairing with its result still needs a unique one.
             let id = if call.id.is_empty() { synthetic_call_id() } else { call.id };
@@ -703,12 +734,12 @@ impl Decoder {
             }
         }
         let stop = match finish.as_str() {
-            _ if called => StopReason::ToolUse,
             "stop" => StopReason::EndTurn,
             "length" => StopReason::MaxTokens,
             "content_filter" => StopReason::Refusal,
             other => StopReason::Other(other.to_string()),
         };
+        let stop = stop.having_called(called);
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage: self.usage })
     }
 }
@@ -1322,5 +1353,140 @@ data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
         assert_eq!(merged(&["read", "read", "read"]), "read");
         assert_eq!(merged(&["r", "re", "read"]), "read");
         assert_eq!(merged(&["web_", "fetch"]), "web_fetch");
+    }
+
+    /// The last call of a reply that was cut off may be half a call, so whoever runs them has to know.
+    #[test]
+    fn a_reply_that_was_cut_off_or_declined_says_so_whatever_it_called() {
+        let calls = json!({ "choices": [{ "delta": { "tool_calls": [
+            { "index": 0, "id": "call_a", "function": { "name": "read", "arguments": "{}" } },
+            { "index": 1, "id": "call_b", "function": { "name": "edit", "arguments": "{\"text\": \"She wa" } },
+        ] } }] });
+        let ends = |reason: &str| json!({ "choices": [{ "delta": {}, "finish_reason": reason }] });
+        for (reason, stop) in [
+            ("length", StopReason::MaxTokens),
+            ("content_filter", StopReason::Refusal),
+            ("tool_calls", StopReason::ToolUse),
+            // Many servers say no more than this of a reply with calls in it.
+            ("stop", StopReason::ToolUse),
+            ("function_call", StopReason::ToolUse),
+        ] {
+            let mut decoder = Decoder::default();
+            let request = Request::new("some-model");
+            let mut reader = Reader::new(&request, &compat("https://openrouter.ai/api/v1", &request.model));
+            for event in [&calls, &ends(reason)] {
+                decoder.event(event, &|_| {}).unwrap();
+                reader.event(event, &|_| {}).unwrap();
+            }
+            let (streamed, answered) = (decoder.finish().unwrap(), reader.finish(&|_| {}).unwrap().response);
+            assert_eq!((&streamed.stop, &answered.stop), (&stop, &stop), "{reason}");
+            assert_eq!(streamed.message.tool_uses().count(), 2, "what there is of them is still shown");
+        }
+    }
+
+    /// Providers refuse a call without a name when it comes back to them, and the chat would be stuck.
+    #[test]
+    fn a_call_cut_off_before_it_had_a_name_is_none() {
+        let mut decoder = Decoder::default();
+        for event in [
+            json!({ "choices": [{ "delta": { "content": "I'll read it.", "tool_calls": [{ "index": 0, "id": "call_a", "function": { "arguments": "" } }] } }] }),
+            json!({ "choices": [{ "delta": {}, "finish_reason": "length" }] }),
+        ] {
+            decoder.event(&event, &|_| {}).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        assert_eq!(response.message.content, [Block::Text { text: "I'll read it.".into() }]);
+        assert_eq!(response.stop, StopReason::MaxTokens);
+    }
+
+    /// Two turns of a model that names the first call of every turn alike, in a way only it reads.
+    fn calls_named_alike(model: &str) -> Request {
+        let turn = |tool: &str, came: &str| {
+            [
+                Message {
+                    role: Role::Assistant,
+                    content: vec![Block::ToolUse { id: "functions.edit:0".into(), name: tool.into(), input: json!({}) }],
+                },
+                Message::tool_results([Block::result("functions.edit:0", came)]),
+            ]
+        };
+        Request::new(model).message(Message::user("Go.")).messages(turn("edit", "Edited.")).messages(turn("read", "It says so."))
+    }
+
+    #[test]
+    fn claude_is_sent_ids_it_takes_and_other_models_the_ones_that_were_made() {
+        let ids = |url: &str, model: &str| -> [Vec<String>; 2] {
+            let (request, compat) = (calls_named_alike(model), compat(url, model));
+            let bodies = [body(&request, &compat), answer_body(&request, &Extras::default(), &compat, &Routing::default(), true)];
+            bodies.map(|body| {
+                let of = |message: &Value| message["tool_calls"][0]["id"].as_str().or(message["tool_call_id"].as_str()).map(str::to_string);
+                body["messages"].as_array().unwrap().iter().filter_map(of).collect()
+            })
+        };
+        for url in ["https://openrouter.ai/api/v1", "https://proxy.example/v1"] {
+            for sent in ids(url, "anthropic/claude-opus-5.6") {
+                assert_eq!(sent, ["functions_edit_0", "functions_edit_0", "functions_edit_0_2", "functions_edit_0_2"], "{url}");
+            }
+        }
+        // Kimi was taught to read its own.
+        for sent in ids("https://openrouter.ai/api/v1", "moonshotai/kimi-k3") {
+            assert_eq!(sent, ["functions.edit:0"; 4]);
+        }
+    }
+
+    #[test]
+    fn a_picture_is_labelled_with_the_id_its_call_was_sent_under() {
+        let mut request = calls_named_alike("anthropic/claude-opus-5.6");
+        let Block::ToolResult { images, .. } = &mut request.messages[4].content[0] else { unreachable!() };
+        images.push(crate::Image::new("image/png", "AAAA"));
+        let sent = body(&request, &compat("https://openrouter.ai/api/v1", &request.model));
+        let label = sent["messages"][5]["content"][0]["text"].as_str().unwrap();
+        assert_eq!(label, "The image returned by tool call functions_edit_0_2:");
+    }
+
+    /// Gemini refuses a call without a signature, and one that another model made has none.
+    #[test]
+    fn calls_gemini_did_not_make_reach_it_through_openrouter_with_the_stand_in_for_a_signature() {
+        let stand_in = |id: &str| json!({ "type": "reasoning.encrypted", "data": SKIP_THOUGHT_SIGNATURE, "id": id, "format": "google-gemini-v1", "index": 0 });
+        let made_by = |opaque: Option<Value>| {
+            let mut content = vec![
+                Block::ToolUse { id: "toolu_1".into(), name: "read".into(), input: json!({}) },
+                Block::ToolUse { id: "toolu_2".into(), name: "edit".into(), input: json!({}) },
+            ];
+            content.extend(opaque.map(|value| Block::Opaque { format: WireFormat::OpenaiChat, value }));
+            vec![
+                Message::user("Go."),
+                Message { role: Role::Assistant, content },
+                Message::tool_results([Block::result("toolu_1", "Read."), Block::result("toolu_2", "Edited.")]),
+            ]
+        };
+        let sent = |url: &str, model: &str, messages: Vec<Message>| {
+            let request = Request::new(model).messages(messages);
+            answer_body(&request, &Extras::default(), &compat(url, model), &Routing::default(), true)["messages"][1].take()
+        };
+        let (openrouter, gemini) = ("https://openrouter.ai/api/v1", "google/gemini-3.8-flash");
+        let details = |details: Value, model: &str| {
+            Some(json!({ "type": "reasoning_details", "details": details, "from": { "host": "openrouter.ai", "model": model } }))
+        };
+        let signed = json!([{ "type": "reasoning.encrypted", "data": "c2ln", "id": "toolu_1", "format": "google-gemini-v1", "index": 0 }]);
+
+        let foreign = sent(openrouter, gemini, made_by(None));
+        assert_eq!(foreign["reasoning_details"], json!([stand_in("toolu_1")]), "one for the reply, by its first call");
+        assert!(foreign["tool_calls"][0].get("extra_content").is_none(), "that is how Google's own address takes it");
+        let claudes = sent(openrouter, gemini, made_by(details(json!([{ "type": "reasoning.text", "text": "Hm.", "signature": "x" }]), "anthropic/claude-opus-5.6")));
+        assert_eq!(claudes["reasoning_details"], json!([stand_in("toolu_1")]), "and nothing of what Claude thought");
+        let own = sent(openrouter, gemini, made_by(details(signed.clone(), gemini)));
+        assert_eq!(own["reasoning_details"], signed, "its own goes back as it came");
+
+        for (url, model) in [
+            (openrouter, "google/gemini-2.5-flash"),
+            (openrouter, "anthropic/claude-opus-5.6"),
+            (openrouter, "moonshotai/kimi-k3"),
+            ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash"),
+        ] {
+            assert!(sent(url, model, made_by(None)).get("reasoning_details").is_none(), "{url} {model}");
+        }
+        let words = vec![Message::user("Hi."), Message::assistant("Hello."), Message::user("Go on.")];
+        assert!(sent(openrouter, gemini, words).get("reasoning_details").is_none(), "without a call there is nothing to sign");
     }
 }

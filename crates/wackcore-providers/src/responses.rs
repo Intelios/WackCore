@@ -440,9 +440,7 @@ impl Decoder {
                 }
             }
         }
-        let stop = if called {
-            StopReason::ToolUse
-        } else if finished["status"] == "incomplete" {
+        let stop = if finished["status"] == "incomplete" {
             match finished["incomplete_details"]["reason"].as_str().unwrap_or_default() {
                 "max_output_tokens" => StopReason::MaxTokens,
                 "content_filter" => StopReason::Refusal,
@@ -451,6 +449,7 @@ impl Decoder {
         } else {
             StopReason::EndTurn
         };
+        let stop = stop.having_called(called);
         let usage = finished.get("usage").filter(|usage| usage.is_object()).map(usage_of);
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage })
     }
@@ -731,5 +730,20 @@ data: {"type":"response.completed","response":{"status":"completed","usage":{"in
         assert!(decoder.event(&call("tale_spinner"), &|_| {}).is_ok());
         let error = decoder.event(&call("wackcode"), &|_| {}).unwrap_err();
         assert_eq!(error.message, "ChatGPT requested a tool outside Tale Spinner.");
+    }
+
+    #[test]
+    fn a_reply_that_was_cut_off_or_declined_says_so_whatever_it_called() {
+        let call = json!({ "type": "function_call", "call_id": "call_1", "name": "edit", "arguments": "{\"text\": \"She wa" });
+        for (response, stop) in [
+            (json!({ "status": "incomplete", "incomplete_details": { "reason": "max_output_tokens" } }), StopReason::MaxTokens),
+            (json!({ "status": "incomplete", "incomplete_details": { "reason": "content_filter" } }), StopReason::Refusal),
+            (json!({ "status": "completed" }), StopReason::ToolUse),
+        ] {
+            let mut decoder = Decoder::default();
+            decoder.event(&json!({ "type": "response.output_item.done", "item": call }), &|_| {}).unwrap();
+            decoder.event(&json!({ "type": format!("response.{}", response["status"].as_str().unwrap()), "response": response }), &|_| {}).unwrap();
+            assert_eq!(decoder.finish().unwrap().stop, stop, "{response}");
+        }
     }
 }

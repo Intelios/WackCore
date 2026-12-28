@@ -54,7 +54,7 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
     if !generation.is_empty() {
         body.insert("generationConfig".into(), Value::Object(generation));
     }
-    body.insert("contents".into(), Value::Array(contents(request, request.messages.iter(), compat)));
+    body.insert("contents".into(), Value::Array(contents(request.messages.iter(), compat)));
     if !request.tools.is_empty() {
         body.insert("tools".into(), tools(request));
     }
@@ -111,7 +111,7 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value
         body.insert("generationConfig".into(), Value::Object(generation));
     }
 
-    body.insert("contents".into(), Value::Array(contents(request, turns.iter().map(|turn| turn.message.as_ref()), compat)));
+    body.insert("contents".into(), Value::Array(contents(turns.iter().map(|turn| turn.message.as_ref()), compat)));
     if !request.tools.is_empty() {
         body.insert("tools".into(), tools(request));
     }
@@ -155,17 +155,22 @@ fn budget_for(effort: Effort) -> u32 {
     }
 }
 
-/// `messages` as Gemini takes them. They are the request's own, some perhaps left out.
-fn contents<'a>(request: &'a Request, messages: impl Iterator<Item = &'a Message>, compat: &Compat) -> Vec<Value> {
+/// `messages` as Gemini takes them.
+fn contents<'a>(messages: impl Iterator<Item = &'a Message>, compat: &Compat) -> Vec<Value> {
     // Build tool_use_id → tool_name and track which call ids originated from the server so
-    // `functionResponse` can name every tool cleanly and echo server ids only when present.
+    // `functionResponse` can name every tool cleanly and echo server ids only when present. Both
+    // are read along the way: another provider may use an id again for a later call (`ids.rs`),
+    // and a result answers the latest one before it.
     let mut call_names: HashMap<&str, &str> = HashMap::new();
     let mut server_ids: HashSet<&str> = HashSet::new();
-    for message in &request.messages {
+
+    let mut contents: Vec<Value> = Vec::new();
+    for message in messages {
         for block in &message.content {
             match block {
                 Block::ToolUse { id, name, .. } => {
                     call_names.insert(id.as_str(), name.as_str());
+                    server_ids.remove(id.as_str());
                 }
                 Block::Opaque { format: WireFormat::GoogleGenerativeAi, value }
                     if value["type"] == "call_meta" && value["server_id"].as_bool() == Some(true) =>
@@ -177,10 +182,6 @@ fn contents<'a>(request: &'a Request, messages: impl Iterator<Item = &'a Message
                 _ => {}
             }
         }
-    }
-
-    let mut contents: Vec<Value> = Vec::new();
-    for message in messages {
         let (role, parts) = encode_message(message, compat, &call_names, &server_ids);
         if parts.is_empty() {
             continue;
@@ -610,16 +611,13 @@ impl Decoder {
                 }
             }
         }
-        let stop = if called {
-            StopReason::ToolUse
-        } else {
-            match finish.as_str() {
-                "STOP" => StopReason::EndTurn,
-                "MAX_TOKENS" => StopReason::MaxTokens,
-                "SAFETY" | "RECITATION" | "BLOCKLIST" | "PROHIBITED_CONTENT" | "SPII" => StopReason::Refusal,
-                other => StopReason::Other(other.to_string()),
-            }
+        let stop = match finish.as_str() {
+            "STOP" => StopReason::EndTurn,
+            "MAX_TOKENS" => StopReason::MaxTokens,
+            "SAFETY" | "RECITATION" | "BLOCKLIST" | "PROHIBITED_CONTENT" | "SPII" => StopReason::Refusal,
+            other => StopReason::Other(other.to_string()),
         };
+        let stop = stop.having_called(called);
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage: self.usage })
     }
 }
@@ -912,5 +910,40 @@ data: {"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP
         let built = body(&req, &compat("gemini-3-pro"));
         assert_eq!(built["contents"][2]["parts"][0]["functionResponse"]["name"], "read");
         assert_eq!(built["contents"][4]["parts"][0]["functionResponse"]["name"], "bash");
+    }
+
+    #[test]
+    fn a_reply_that_was_cut_off_or_declined_says_so_whatever_it_called() {
+        for (reason, stop) in [
+            ("MAX_TOKENS", StopReason::MaxTokens),
+            ("SAFETY", StopReason::Refusal),
+            ("PROHIBITED_CONTENT", StopReason::Refusal),
+            ("STOP", StopReason::ToolUse),
+            ("OTHER", StopReason::ToolUse),
+        ] {
+            let mut decoder = Decoder::default();
+            let part = json!({ "functionCall": { "name": "edit", "args": {} } });
+            decoder.event(&json!({ "candidates": [{ "content": { "parts": [part] }, "finishReason": reason }] }), &|_| {}).unwrap();
+            assert_eq!(decoder.finish().unwrap().stop, stop, "{reason}");
+        }
+    }
+
+    #[test]
+    fn a_result_is_named_after_its_own_call_when_a_later_one_has_the_same_id() {
+        let turn = |tool: &str| {
+            [
+                Message {
+                    role: Role::Assistant,
+                    content: vec![Block::ToolUse { id: "functions.edit:0".into(), name: tool.into(), input: json!({}) }],
+                },
+                Message::tool_results([Block::result("functions.edit:0", "Done.")]),
+            ]
+        };
+        let request = Request::new("gemini-3.8-flash").message(Message::user("Go.")).messages(turn("edit")).messages(turn("read"));
+        let compat = compat(&request.model);
+        for sent in [body(&request, &compat), answer_body(&request, &Extras::default(), &compat)] {
+            let name = |at: usize| sent["contents"][at]["parts"][0]["functionResponse"]["name"].clone();
+            assert_eq!([name(2), name(4)], ["edit", "read"]);
+        }
     }
 }

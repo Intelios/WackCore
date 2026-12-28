@@ -73,6 +73,10 @@ pub struct Compat {
     /// `cache_control`, for Claude behind an OpenAI-shaped router that passes it through
     /// (OpenRouter). Without it every turn pays for the whole prompt again.
     pub chat_anthropic_cache_control: bool,
+    /// Claude refuses a tool call with an id it wouldn't have made, or with one that another call
+    /// has, and a server that turns a chat into its format passes them on (`ids.rs`). Any other
+    /// model gets them back as they were made: Kimi was taught to read its own.
+    pub chat_checks_call_ids: bool,
 
     // OpenAI Responses
     pub responses_send_store_false: bool,
@@ -107,7 +111,8 @@ pub struct Compat {
     /// open a conversation go as one.
     pub chat_joins_system: bool,
     /// Gemini from 3 on refuses a tool call without the signature it gave it, or Google's
-    /// stand-in for one that another model made.
+    /// stand-in for one that another model made. OpenRouter takes that among the reasoning, and
+    /// Google's own addresses with the call.
     pub chat_signs_calls: bool,
     pub chat_reasoning: ChatReasoning,
     /// DeepSeek refuses a conversation with tools when a reply in it has no `reasoning_content`,
@@ -214,6 +219,7 @@ impl Compat {
             default_reasoning_field,
             replay_tool_call_extra_content,
             chat_anthropic_cache_control,
+            chat_checks_call_ids: format == WireFormat::OpenaiChat && claude.is_some(),
             responses_send_store_false: responses_stateless_capable,
             responses_include_encrypted_reasoning: responses_stateless_capable,
             gemini_thinking,
@@ -232,7 +238,7 @@ impl Compat {
             xai,
             places,
             chat_joins_system: google_chat,
-            chat_signs_calls: google_chat && gemini.is_some() && gemini_thinking == GeminiThinking::Level,
+            chat_signs_calls: (google_chat || openrouter) && gemini.is_some() && gemini_thinking == GeminiThinking::Level,
             chat_reasoning,
         }
     }

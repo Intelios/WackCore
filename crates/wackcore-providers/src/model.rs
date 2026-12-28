@@ -386,6 +386,19 @@ pub enum StopReason {
     Other(String),
 }
 
+impl StopReason {
+    /// The same, for a reply that called tools or didn't. Most servers only say of one with calls
+    /// that it stopped, so then the calls are why. But one that was cut off may end in half a
+    /// call, and one that a filter ended isn't to be acted on: those two stand whatever was called.
+    pub(crate) fn having_called(self, called: bool) -> Self {
+        match self {
+            Self::MaxTokens | Self::Refusal => self,
+            _ if called => Self::ToolUse,
+            _ => self,
+        }
+    }
+}
+
 /// Token counts as the usage ledger wants them: the four categories are additive, `input` excludes
 /// both cache categories, and `output` includes reasoning.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -497,6 +497,15 @@ content-type: application/json
     {
       "role": "assistant",
       "content": "Changing the description.",
+      "reasoning_details": [
+        {
+          "type": "reasoning.encrypted",
+          "data": "skip_thought_signature_validator",
+          "id": "call_1",
+          "format": "google-gemini-v1",
+          "index": 0
+        }
+      ],
       "tool_calls": [
         {
           "id": "call_1",

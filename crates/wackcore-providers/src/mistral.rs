@@ -39,14 +39,14 @@ pub fn body(request: &Request) -> Value {
         body.insert("reasoning_effort".into(), json!(level));
     }
 
-    let (mut ids, call_names) = calls(request);
+    let (mut ids, mut call_names) = (ids(request), HashMap::new());
     let mut messages = Vec::new();
     let system: Vec<&str> = request.system.iter().map(|part| part.text.as_str()).collect();
     if !system.is_empty() {
         messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
     }
     for message in &request.messages {
-        push_message(message, &mut ids, &call_names, &mut messages);
+        push_message(message, &mut ids, &mut call_names, &mut messages);
     }
     body.insert("messages".into(), Value::Array(messages));
 
@@ -72,7 +72,7 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value
         body.insert("reasoning_effort".into(), json!(effort));
     }
 
-    let (mut ids, call_names) = calls(request);
+    let (mut ids, mut call_names) = (ids(request), HashMap::new());
     let mut messages = Vec::new();
     let system: Vec<&str> = request.system.iter().map(|part| part.text.as_str()).filter(|text| !text.is_empty()).collect();
     if !system.is_empty() {
@@ -81,7 +81,7 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value
     for turn in &layout.turns {
         match turn.speaker {
             Speaker::System => messages.push(json!({ "role": "system", "content": turn.message.text() })),
-            Speaker::User | Speaker::Assistant => push_message(&turn.message, &mut ids, &call_names, &mut messages),
+            Speaker::User | Speaker::Assistant => push_message(&turn.message, &mut ids, &mut call_names, &mut messages),
         }
     }
     // Without this Mistral refuses to end on the assistant's words rather than go on from them.
@@ -97,25 +97,26 @@ pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value
     Value::Object(body)
 }
 
-/// Every call in the conversation: the ids they are sent under, and their tools' names.
-fn calls(request: &Request) -> (ToolIdMap, HashMap<&str, &str>) {
+/// The ids that every call in the conversation is sent under.
+fn ids(request: &Request) -> ToolIdMap {
     let mut ids = ToolIdMap::default();
-    let mut call_names: HashMap<&str, &str> = HashMap::new();
     for message in &request.messages {
-        for (id, name, _) in message.tool_uses() {
-            call_names.insert(id, name);
+        for (id, ..) in message.tool_uses() {
             ids.normalize(id);
         }
     }
-    (ids, call_names)
+    ids
 }
 
-fn push_message(
-    message: &Message,
+/// `call_names` holds the tools of the calls so far, by their ids. Another provider may use an id
+/// again for a later call, and a result answers the latest one before it.
+fn push_message<'a>(
+    message: &'a Message,
     ids: &mut ToolIdMap,
-    call_names: &HashMap<&str, &str>,
+    call_names: &mut HashMap<&'a str, &'a str>,
     out: &mut Vec<Value>,
 ) {
+    call_names.extend(message.tool_uses().map(|(id, name, _)| (id, name)));
     match message.role {
         Role::Assistant => {
             let text = message.text();
@@ -373,18 +374,22 @@ impl Decoder {
             content.push(Block::Text { text: self.text });
         }
         let mut called = false;
-        for (_index, call) in self.calls {
+        for call in self.calls.into_values() {
+            // The reply ended before it said what it was calling. Sent back, no server would take that.
+            if call.name.is_empty() {
+                continue;
+            }
             called = true;
             let id = if call.id.is_empty() { hash_base62_9(&synthetic_call_id(), 0) } else { call.id };
             content.push(Block::ToolUse { id, name: call.name, input: tool_input(&call.arguments) });
         }
         let stop = match finish.as_str() {
-            _ if called => StopReason::ToolUse,
             "stop" => StopReason::EndTurn,
             "length" | "model_length" => StopReason::MaxTokens,
             "content_filter" => StopReason::Refusal,
             other => StopReason::Other(other.to_string()),
         };
+        let stop = stop.having_called(called);
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage: self.usage })
     }
 }
@@ -494,5 +499,44 @@ data: [DONE]
         assert_ne!(id1, id2);
         assert_eq!(built["messages"][1]["tool_call_id"], id1);
         assert_eq!(built["messages"][2]["tool_call_id"], id2);
+    }
+
+    #[test]
+    fn a_reply_that_was_cut_off_or_declined_says_so_whatever_it_called() {
+        let ends = |call: Value, reason: &str| {
+            let mut decoder = Decoder::default();
+            decoder.event(&json!({ "choices": [{ "delta": { "tool_calls": [call] }, "finish_reason": reason }] }), &|_| {}).unwrap();
+            decoder.finish().unwrap()
+        };
+        let call = json!({ "index": 0, "id": "AbCdEf123", "function": { "name": "edit", "arguments": "{\"text\": \"She wa" } });
+        for (reason, stop) in [
+            ("length", StopReason::MaxTokens),
+            ("model_length", StopReason::MaxTokens),
+            ("content_filter", StopReason::Refusal),
+            ("tool_calls", StopReason::ToolUse),
+            ("stop", StopReason::ToolUse),
+        ] {
+            assert_eq!(ends(call.clone(), reason).stop, stop, "{reason}");
+        }
+        let nameless = ends(json!({ "index": 0, "id": "AbCdEf123", "function": { "arguments": "" } }), "length");
+        assert_eq!((nameless.message.content.len(), nameless.stop), (0, StopReason::MaxTokens), "it never became a call");
+    }
+
+    #[test]
+    fn a_result_is_named_after_its_own_call_when_a_later_one_has_the_same_id() {
+        let turn = |tool: &str| {
+            [
+                Message {
+                    role: Role::Assistant,
+                    content: vec![Block::ToolUse { id: "functions.edit:0".into(), name: tool.into(), input: json!({}) }],
+                },
+                Message::tool_results([Block::result("functions.edit:0", "Done.")]),
+            ]
+        };
+        let request = Request::new("mistral-large-4").message(Message::user("Go.")).messages(turn("edit")).messages(turn("read"));
+        let compat = Compat::resolve(WireFormat::MistralConversations, "https://api.mistral.ai", &request.model);
+        for sent in [body(&request), answer_body(&request, &Extras::default(), &compat)] {
+            assert_eq!([&sent["messages"][2]["name"], &sent["messages"][4]["name"]], ["edit", "read"]);
+        }
     }
 }
