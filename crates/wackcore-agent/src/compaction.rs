@@ -82,7 +82,8 @@ fn starts_turn(message: &Message) -> bool {
 /// note) so an earlier finished turn is never split when a recent turn fits. When the active turn
 /// itself exceeds `keep_tokens`, falls back to the earliest `Role::Assistant` boundary that fits,
 /// keeping recent tool call/result pairs verbatim without ever orphaning a tool result. Returns
-/// `messages.len()` only when even the latest step exceeds `keep_tokens`.
+/// `messages.len()` only when even the latest step exceeds `keep_tokens`, or when that is zero:
+/// then nothing is to be kept, not even a word so short that it counts as no tokens.
 pub fn cut_index(messages: &[Message], start: usize, keep_tokens: u64) -> usize {
     cut_index_with_notes(messages, &[], start, keep_tokens)
 }
@@ -90,6 +91,9 @@ pub fn cut_index(messages: &[Message], start: usize, keep_tokens: u64) -> usize 
 /// [`cut_index`] with per-message app-note tags (aligned with `messages`), so a message the app
 /// wrote itself is never mistaken for the start of a user's turn.
 pub fn cut_index_with_notes(messages: &[Message], notes: &[Option<String>], start: usize, keep_tokens: u64) -> usize {
+    if keep_tokens == 0 {
+        return messages.len();
+    }
     let mut turn_cut = None;
     let mut mid_turn_cut = None;
     let mut tail = 0;
@@ -214,7 +218,7 @@ pub struct Compactor {
     pub instructions: String,
     /// Who the summariser is told it is.
     pub system: String,
-    /// How much recent conversation stays word for word.
+    /// How much recent conversation stays word for word. Zero has all of it summarised.
     pub keep_tokens: u64,
     /// The most the model can write at once, when that is known. A summary is never capped, but
     /// some formats have to be given a number, and this is the only one that cuts nothing off.
@@ -606,5 +610,23 @@ mod tests {
         let message = summary_message(" She left. ");
         assert_eq!(message.role, Role::User);
         assert!(message.text().contains("written by the assistant") && message.text().ends_with("\n\nShe left."));
+    }
+
+    /// Three characters count as no tokens at all, and still say something.
+    #[tokio::test]
+    async fn an_app_that_keeps_nothing_has_everything_summarised_however_short() {
+        let compactor = Compactor { keep_tokens: 0, ..Compactor::new("m", 10_000, "Summarise.") };
+        let short = [Message::user("Hi."), Message::assistant("Yes"), Message::user("No."), Message::assistant("Ok.")];
+        let after_more: Vec<Message> = story(1).into_iter().chain(short.clone()).collect();
+        for messages in [&short[..], &short[..1], &after_more] {
+            let provider = ScriptedProvider::new([say("They agreed.")]);
+            let done = compactor.compact(&provider, None, messages, &|_| {}).await.unwrap().expect("a summary");
+            assert_eq!(done.kept_from, messages.len());
+            let sent = provider.requests()[0].messages[0].text();
+            assert!(messages.iter().all(|message| sent.contains(&message.text())), "{sent}");
+            assert!(!sent.contains(SPLIT_TURN_NOTE), "nothing follows it");
+        }
+        let none = ScriptedProvider::new([]);
+        assert_eq!(compactor.compact(&none, None, &[], &|_| {}).await.unwrap(), None);
     }
 }
