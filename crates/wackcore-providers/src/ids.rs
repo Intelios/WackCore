@@ -3,8 +3,9 @@
 //! A chat can change model mid-way, so the ids in its history were made by whichever provider
 //! answered then. Anthropic Messages accepts only `[A-Za-z0-9_-]{1,64}` and refuses a request
 //! whose tool calls share an id; some servers write ids outside that (Kimi's
-//! `functions.read:0`, which it also repeats every turn). So for the formats that check, each
-//! call's id is made safe and unique here, and each result is sent under its call's new id.
+//! `functions.read:0`, which it also repeats every turn). So for the formats that check, and for
+//! Claude behind a Chat Completions server, each call's id is made safe and unique here, and each
+//! result is sent under its call's new id.
 //!
 //! Invariants:
 //! - An id that is already safe and unused goes out unchanged, so a provider's own history is

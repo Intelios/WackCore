@@ -1,0 +1,281 @@
+=== counted-in-full
+Text("Yes.")
+-> EndTurn
+Details {
+    id: Some(
+        "resp_1",
+    ),
+    model: Some(
+        "gpt-6.2-sol",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 400,
+            output: 90,
+            cache_read: 600,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        70,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "completed",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Yes."
+    }
+  ]
+}
+
+=== cut-by-a-filter
+-> Refusal
+Details {
+    id: Some(
+        "resp_1",
+    ),
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 25,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "content_filter",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== cut-by-the-cap
+Text("Half")
+-> MaxTokens
+Details {
+    id: Some(
+        "resp_1",
+    ),
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 25,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "max_output_tokens",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== error-event
+-> ContextOverflow: Your input exceeds the context window of this model.
+known by then: None
+
+=== failed
+-> RateLimited: Rate limit reached for gpt-6. Please try again in 20s.
+known by then: None
+
+=== nested-error-event
+-> Invalid: The provider reported an error.
+known by then: None
+
+=== reasoning-and-tools
+Thinking("Look first.Then read.")
+ToolStart { id: "call_A", name: "read" }
+ToolInput { id: "call_A", json: "{\"path\":" }
+ToolInput { id: "call_A", json: "\"a.rs\"}" }
+ToolStart { id: "call_B", name: "now" }
+-> ToolUse
+Details {
+    id: Some(
+        "resp_1",
+    ),
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 25,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "completed",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first.\n\nThen read."
+    },
+    {
+      "type": "opaque",
+      "format": "openai-responses",
+      "value": {
+        "type": "reasoning",
+        "id": "rs_1",
+        "summary": [
+          {
+            "type": "summary_text",
+            "text": "Look first."
+          },
+          {
+            "type": "summary_text",
+            "text": "Then read."
+          }
+        ],
+        "encrypted_content": "Z0FBQUE="
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "openai-responses",
+      "value": {
+        "type": "reasoning",
+        "id": "rs_2",
+        "summary": [],
+        "encrypted_content": "Z0FBQUI="
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "call_A",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "call_B",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+
+=== refusal-and-search
+-> EndTurn
+Details {
+    id: Some(
+        "resp_1",
+    ),
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "completed",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "opaque",
+      "format": "openai-responses",
+      "value": {
+        "type": "web_search_call",
+        "id": "ws_1",
+        "status": "completed"
+      }
+    },
+    {
+      "type": "text",
+      "text": "I can’t help with that."
+    }
+  ]
+}
+
+=== text
+Text("Hello, wörld 🦀.")
+-> EndTurn
+Details {
+    id: Some(
+        "resp_1",
+    ),
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 25,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "completed",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+

@@ -1,0 +1,8 @@
+data: {"type":"response.created","response":{"id":"resp_1","model":"gpt-6.2-sol","status":"in_progress"}}
+
+data: {"type":"response.output_text.delta","item_id":"i","delta":"Yes."}
+
+data: {"type":"response.output_item.done","item":{"type":"message","content":[{"type":"output_text","text":"Yes."}]}}
+
+data: {"type":"response.completed","response":{"id":"resp_1","model":"gpt-6.2-sol","status":"completed","output":[],"usage":{"input_tokens":1000,"input_tokens_details":{"cached_tokens":600},"output_tokens":90,"output_tokens_details":{"reasoning_tokens":70},"total_tokens":1090}}}
+

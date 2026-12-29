@@ -1,0 +1,8 @@
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[{"index":0,"delta":{"content":"Hello."},"finish_reason":null}]}
+
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12,"cost":0.0001,"is_byok":true,"cost_details":{"upstream_inference_cost":0.002}}}
+
+data: [DONE]
+

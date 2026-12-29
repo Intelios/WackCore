@@ -1,0 +1,8 @@
+data: {"id":"g1","model":"gemini-3.8-flash","choices":[{"index":0,"delta":{"role":"assistant","content":"<thou"}}]}
+
+data: {"id":"g1","model":"gemini-3.8-flash","choices":[{"index":0,"delta":{"content":"ght>**Weighing it**\n\n1 < 2</thought"}}]}
+
+data: {"id":"g1","model":"gemini-3.8-flash","choices":[{"index":0,"delta":{"content":">Yes."},"finish_reason":"stop"}],"usage":{"prompt_tokens":40,"completion_tokens":4,"total_tokens":248}}
+
+data: [DONE]
+

@@ -10,13 +10,19 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    Answer, Block, Delta, DeltaSink, Details, Effort, Extras, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
     compat::{Compat, GeminiThinking},
     error::ErrorKind,
+    extras::number,
+    generations::Gemini,
+    layout::Layout,
     model::synthetic_call_id,
 };
 
-const SKIP_THOUGHT_SIGNATURE: &str = "skip_thought_signature_validator";
+/// What Google takes in place of the signature of a call that Gemini didn't make.
+pub(crate) const SKIP_THOUGHT_SIGNATURE: &str = "skip_thought_signature_validator";
+/// The most `stopSequences` a request may have.
+const MOST_STOPS: usize = 5;
 
 pub fn body(request: &Request, compat: &Compat) -> Value {
     let mut body = Map::new();
@@ -41,32 +47,130 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
                 };
                 json!({ "includeThoughts": true, "thinkingLevel": level })
             }
-            GeminiThinking::Budget => {
-                let budget = match effort {
-                    Effort::Minimal => 1_024,
-                    Effort::Low => 2_048,
-                    Effort::Medium => 8_192,
-                    Effort::High => 16_384,
-                    Effort::Xhigh | Effort::Max => 24_576,
-                };
-                json!({ "includeThoughts": true, "thinkingBudget": budget })
-            }
+            GeminiThinking::Budget => json!({ "includeThoughts": true, "thinkingBudget": budget_for(effort) }),
         };
         generation.insert("thinkingConfig".into(), thinking);
     }
     if !generation.is_empty() {
         body.insert("generationConfig".into(), Value::Object(generation));
     }
+    body.insert("contents".into(), Value::Array(contents(request.messages.iter(), compat)));
+    if !request.tools.is_empty() {
+        body.insert("tools".into(), tools(request));
+    }
 
+    Value::Object(body)
+}
+
+/// What a chat sends: [`body`] with everything [`Extras`] asks for that this model takes.
+pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value {
+    let mut layout = Layout::new(request, extras, WireFormat::GoogleGenerativeAi, compat.places);
+    layout.say_something();
+    let (opening, turns) = layout.turns.split_at(layout.opening);
+
+    let mut body = Map::new();
+    let system: Vec<String> = request
+        .system
+        .iter()
+        .map(|part| part.text.clone())
+        .chain(opening.iter().map(|turn| turn.message.text()))
+        .filter(|text| !text.is_empty())
+        .collect();
+    if !system.is_empty() {
+        body.insert("systemInstruction".into(), json!({ "parts": [{ "text": system.join("\n\n") }] }));
+    }
+
+    let mut generation = Map::new();
+    if let Some(max) = request.output_cap(request.max_output_tokens) {
+        generation.insert("maxOutputTokens".into(), json!(max));
+    }
+    let sampling = extras.fitting(request, compat);
+    for (key, value) in [
+        ("temperature", sampling.temperature),
+        ("topP", sampling.top_p),
+        ("frequencyPenalty", sampling.frequency_penalty),
+        ("presencePenalty", sampling.presence_penalty),
+    ] {
+        if let Some(value) = value.and_then(number) {
+            generation.insert(key.into(), value);
+        }
+    }
+    if let Some(top_k) = sampling.top_k {
+        generation.insert("topK".into(), json!(top_k));
+    }
+    if !sampling.stop.is_empty() {
+        generation.insert("stopSequences".into(), json!(sampling.stop.iter().take(MOST_STOPS).collect::<Vec<_>>()));
+    }
+    if let Some(seed) = sampling.seed {
+        generation.insert("seed".into(), json!(seed));
+    }
+    if let Some(thinking) = thinking(request, extras, compat) {
+        generation.insert("thinkingConfig".into(), thinking);
+    }
+    if !generation.is_empty() {
+        body.insert("generationConfig".into(), Value::Object(generation));
+    }
+
+    body.insert("contents".into(), Value::Array(contents(turns.iter().map(|turn| turn.message.as_ref()), compat)));
+    if !request.tools.is_empty() {
+        body.insert("tools".into(), tools(request));
+    }
+    Value::Object(body)
+}
+
+fn thinking(request: &Request, extras: &Extras, compat: &Compat) -> Option<Value> {
+    let asked = extras.thinking;
+    let mut config = Map::new();
+    // The settings are an error on a model that doesn't think. With a level the app knows it
+    // does; without one this has to.
+    let thinks = compat.gemini.is_some_and(Gemini::thinks);
+    if let Some(shown) = asked.shown.filter(|_| thinks || request.effort.is_some()) {
+        config.insert("includeThoughts".into(), json!(shown));
+    }
+    let least_budget = compat.gemini.map_or(0, Gemini::least_budget);
+    match compat.gemini_thinking {
+        GeminiThinking::Level => {
+            // Gemma isn't Gemini, and its lowest is all but nothing.
+            let least = compat.least_effort().unwrap_or(Effort::Minimal);
+            if let Some(level) = if asked.off { Some(least) } else { request.effort } {
+                config.insert("thinkingLevel".into(), json!(level.as_str().to_ascii_uppercase()));
+            }
+        }
+        GeminiThinking::Budget => {
+            if let Some(budget) = if asked.off { Some(least_budget) } else { request.effort.map(budget_for) } {
+                config.insert("thinkingBudget".into(), json!(budget));
+            }
+        }
+    }
+    (!config.is_empty()).then_some(Value::Object(config))
+}
+
+fn budget_for(effort: Effort) -> u32 {
+    match effort {
+        Effort::Minimal => 1_024,
+        Effort::Low => 2_048,
+        Effort::Medium => 8_192,
+        Effort::High => 16_384,
+        Effort::Xhigh | Effort::Max => 24_576,
+    }
+}
+
+/// `messages` as Gemini takes them.
+fn contents<'a>(messages: impl Iterator<Item = &'a Message>, compat: &Compat) -> Vec<Value> {
     // Build tool_use_id → tool_name and track which call ids originated from the server so
-    // `functionResponse` can name every tool cleanly and echo server ids only when present.
+    // `functionResponse` can name every tool cleanly and echo server ids only when present. Both
+    // are read along the way: another provider may use an id again for a later call (`ids.rs`),
+    // and a result answers the latest one before it.
     let mut call_names: HashMap<&str, &str> = HashMap::new();
     let mut server_ids: HashSet<&str> = HashSet::new();
-    for message in &request.messages {
+
+    let mut contents: Vec<Value> = Vec::new();
+    for message in messages {
         for block in &message.content {
             match block {
                 Block::ToolUse { id, name, .. } => {
                     call_names.insert(id.as_str(), name.as_str());
+                    server_ids.remove(id.as_str());
                 }
                 Block::Opaque { format: WireFormat::GoogleGenerativeAi, value }
                     if value["type"] == "call_meta" && value["server_id"].as_bool() == Some(true) =>
@@ -78,10 +182,6 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
                 _ => {}
             }
         }
-    }
-
-    let mut contents: Vec<Value> = Vec::new();
-    for message in &request.messages {
         let (role, parts) = encode_message(message, compat, &call_names, &server_ids);
         if parts.is_empty() {
             continue;
@@ -97,27 +197,25 @@ pub fn body(request: &Request, compat: &Compat) -> Value {
             contents.push(json!({ "role": role, "parts": parts }));
         }
     }
-    body.insert("contents".into(), Value::Array(contents));
+    contents
+}
 
-    if !request.tools.is_empty() {
-        let declarations: Vec<Value> = request
-            .tools
-            .iter()
-            .map(|tool| {
-                let mut decl = Map::new();
-                decl.insert("name".into(), json!(tool.name));
-                decl.insert("description".into(), json!(tool.description));
-                let params = sanitize_schema(&tool.input_schema);
-                if params.is_object() {
-                    decl.insert("parameters".into(), params);
-                }
-                Value::Object(decl)
-            })
-            .collect();
-        body.insert("tools".into(), json!([{ "functionDeclarations": declarations }]));
-    }
-
-    Value::Object(body)
+fn tools(request: &Request) -> Value {
+    let declarations: Vec<Value> = request
+        .tools
+        .iter()
+        .map(|tool| {
+            let mut decl = Map::new();
+            decl.insert("name".into(), json!(tool.name));
+            decl.insert("description".into(), json!(tool.description));
+            let params = sanitize_schema(&tool.input_schema);
+            if params.is_object() {
+                decl.insert("parameters".into(), params);
+            }
+            Value::Object(decl)
+        })
+        .collect();
+    json!([{ "functionDeclarations": declarations }])
 }
 
 struct CallMeta<'a> {
@@ -329,6 +427,9 @@ pub struct Decoder {
     pieces: Vec<Piece>,
     finish: Option<String>,
     usage: Option<Usage>,
+    details: Details,
+    /// Why the prompt itself was turned away. No reply follows one, and no reason for it to end.
+    blocked: Option<String>,
 }
 
 impl Decoder {
@@ -357,7 +458,20 @@ impl Decoder {
                     cache_read: cached,
                     cache_write: 0,
                 });
+                self.details.usage = self.usage;
+                self.details.reasoning_tokens = usage["thoughtsTokenCount"].as_u64();
+                // Google leaves out a count that is zero, the one for the cache included.
+                self.details.cache_reported = true;
             }
+        }
+        for (kept, key) in [(&mut self.details.id, "responseId"), (&mut self.details.model, "modelVersion")] {
+            if let Some(value) = data[key].as_str().filter(|value| !value.is_empty()) {
+                *kept = Some(value.to_string());
+            }
+        }
+        if let Some(reason) = data["promptFeedback"]["blockReason"].as_str().filter(|reason| !reason.is_empty()) {
+            self.blocked = Some(reason.to_string());
+            self.details.stop = self.blocked.clone();
         }
 
         let Some(candidate) = data["candidates"].as_array().and_then(|candidates| candidates.first()) else {
@@ -365,6 +479,7 @@ impl Decoder {
         };
         if let Some(reason) = candidate["finishReason"].as_str().filter(|reason| !reason.is_empty()) {
             self.finish = Some(reason.to_string());
+            self.details.stop = self.finish.clone();
         }
         for part in candidate["content"]["parts"].as_array().into_iter().flatten() {
             let sig = part["thoughtSignature"]
@@ -389,7 +504,14 @@ impl Decoder {
             } else if let Some(fc) = part.get("functionCall").filter(|fc| fc.is_object()) {
                 let name = fc["name"].as_str().unwrap_or_default().to_string();
                 let server_id = fc["id"].as_str().filter(|id| !id.is_empty()).map(str::to_string);
-                let id = server_id.clone().unwrap_or_else(synthetic_call_id);
+                let others = self.pieces.iter().filter_map(|piece| match piece {
+                    Piece::ToolUse { id, .. } => Some(id.as_str()),
+                    _ => None,
+                });
+                let id = match &server_id {
+                    Some(id) => crate::model::own_call_id(id, others),
+                    None => synthetic_call_id(),
+                };
                 let input = fc.get("args").cloned().filter(Value::is_object).unwrap_or_else(|| json!({}));
                 deltas(Delta::ToolStart { id: id.clone(), name: name.clone() });
                 deltas(Delta::ToolInput { id: id.clone(), json: input.to_string() });
@@ -423,6 +545,24 @@ impl Decoder {
             }
         }
         Ok(())
+    }
+
+    pub fn details(&self) -> &Details {
+        &self.details
+    }
+
+    /// [`Decoder::finish`] with everything else the provider said.
+    pub fn answer(mut self) -> Result<Answer, LlmError> {
+        let details = std::mem::take(&mut self.details);
+        let blocked = self.finish.is_none().then(|| self.blocked.take()).flatten();
+        if blocked.is_some() {
+            self.finish.clone_from(&blocked);
+        }
+        let mut response = self.finish()?;
+        if blocked.is_some() {
+            response.stop = StopReason::Refusal;
+        }
+        Ok(Answer { response, others: Vec::new(), details })
     }
 
     pub fn finish(self) -> Result<Response, LlmError> {
@@ -478,16 +618,13 @@ impl Decoder {
                 }
             }
         }
-        let stop = if called {
-            StopReason::ToolUse
-        } else {
-            match finish.as_str() {
-                "STOP" => StopReason::EndTurn,
-                "MAX_TOKENS" => StopReason::MaxTokens,
-                "SAFETY" | "RECITATION" | "BLOCKLIST" | "PROHIBITED_CONTENT" | "SPII" => StopReason::Refusal,
-                other => StopReason::Other(other.to_string()),
-            }
+        let stop = match finish.as_str() {
+            "STOP" => StopReason::EndTurn,
+            "MAX_TOKENS" => StopReason::MaxTokens,
+            "SAFETY" | "RECITATION" | "BLOCKLIST" | "PROHIBITED_CONTENT" | "SPII" => StopReason::Refusal,
+            other => StopReason::Other(other.to_string()),
         };
+        let stop = stop.having_called(called);
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage: self.usage })
     }
 }
@@ -780,5 +917,63 @@ data: {"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP
         let built = body(&req, &compat("gemini-3-pro"));
         assert_eq!(built["contents"][2]["parts"][0]["functionResponse"]["name"], "read");
         assert_eq!(built["contents"][4]["parts"][0]["functionResponse"]["name"], "bash");
+    }
+
+    #[test]
+    fn a_reply_that_was_cut_off_or_declined_says_so_whatever_it_called() {
+        for (reason, stop) in [
+            ("MAX_TOKENS", StopReason::MaxTokens),
+            ("SAFETY", StopReason::Refusal),
+            ("PROHIBITED_CONTENT", StopReason::Refusal),
+            ("STOP", StopReason::ToolUse),
+            ("OTHER", StopReason::ToolUse),
+        ] {
+            let mut decoder = Decoder::default();
+            let part = json!({ "functionCall": { "name": "edit", "args": {} } });
+            decoder.event(&json!({ "candidates": [{ "content": { "parts": [part] }, "finishReason": reason }] }), &|_| {}).unwrap();
+            assert_eq!(decoder.finish().unwrap().stop, stop, "{reason}");
+        }
+    }
+
+    #[test]
+    fn a_result_is_named_after_its_own_call_when_a_later_one_has_the_same_id() {
+        let turn = |tool: &str| {
+            [
+                Message {
+                    role: Role::Assistant,
+                    content: vec![Block::ToolUse { id: "functions.edit:0".into(), name: tool.into(), input: json!({}) }],
+                },
+                Message::tool_results([Block::result("functions.edit:0", "Done.")]),
+            ]
+        };
+        let request = Request::new("gemini-3.8-flash").message(Message::user("Go.")).messages(turn("edit")).messages(turn("read"));
+        let compat = compat(&request.model);
+        for sent in [body(&request, &compat), answer_body(&request, &Extras::default(), &compat)] {
+            let name = |at: usize| sent["contents"][at]["parts"][0]["functionResponse"]["name"].clone();
+            assert_eq!([name(2), name(4)], ["edit", "read"]);
+        }
+    }
+
+    /// Some servers give every call of a reply the same id, and no result could be told from another then.
+    #[test]
+    fn two_calls_of_a_reply_never_share_an_id() {
+        let stream = r#"data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call","name":"read","args":{"path":"a.rs"}}},{"functionCall":{"id":"call","name":"ls","args":{"path":"src"}}}]},"finishReason":"STOP"}]}
+
+"#;
+        let collected = testing::Collected::default();
+        let mut decoder = Decoder::default();
+        for event in testing::events(stream) {
+            decoder.event(&event, &|delta| collected.push(delta)).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        let calls: Vec<_> = response.message.tool_uses().map(|(id, name, input)| (id, name, input["path"].as_str())).collect();
+        assert_eq!(calls, [("call", "read", Some("a.rs")), ("call_2", "ls", Some("src"))]);
+        let deltas = collected.0.lock().unwrap();
+        let started: Vec<_> = deltas.iter().filter_map(|delta| if let Delta::ToolStart { id, name } = delta { Some((id.as_str(), name.as_str())) } else { None }).collect();
+        assert_eq!(started, [("call", "read"), ("call_2", "ls")]);
+        let written = |of: &str| -> String {
+            deltas.iter().filter_map(|delta| if let Delta::ToolInput { id, json } = delta { (id == of).then_some(json.as_str()) } else { None }).collect()
+        };
+        assert!(written("call").contains("a.rs") && written("call_2").contains("src"));
     }
 }

@@ -41,12 +41,13 @@ pub use wackcore_providers as providers;
 
 #[cfg(feature = "providers")]
 pub use wackcore_providers::{
-    Block, Delta, Effort, ErrorKind, HttpProvider, LlmError, Message, Provider, Request, Response, Role, StopReason, ToolDef, Usage,
-    WireFormat, stream_with_retry,
+    Answer, Arrivals, Block, Cache, CachePoint, Delta, Details, Effort, ErrorKind, Extras, HttpProvider, Keep, LlmError, Message,
+    Provider, Request, Response, Role, Sampling, StopReason, Thinking, ToolDef, Usage, WireFormat, answer_with_retry,
+    stream_with_retry,
 };
 
 /// The catalogue's word for a reasoning level as the one a request takes. `Off` is no effort at
-/// all, which sends no reasoning settings.
+/// all, which sends no reasoning settings: [`Thinking::off`] is what tells a model not to.
 #[cfg(all(feature = "catalog", feature = "providers"))]
 pub fn effort(level: catalog::Level) -> Option<Effort> {
     use catalog::Level;

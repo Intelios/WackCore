@@ -1,0 +1,797 @@
+=== a story
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Write the next reply of this story as Wren."
+    },
+    {
+      "type": "text",
+      "text": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "type": "text",
+      "text": "example_user: Is anyone there?"
+    },
+    {
+      "type": "text",
+      "text": "example_assistant: Mind the third step.",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "stop_sequences": [
+    "\nWren:"
+  ],
+  "max_tokens": 800,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Let's get started."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "*The door is already open.*\n\n\"You're late,\" says Wren."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"The tide held me up.\""
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"It holds everyone up.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Not there. That's the lamp's hook.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
+    }
+  ]
+}
+
+=== thinking hard, in the open
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Write the next reply of this story as Wren."
+    },
+    {
+      "type": "text",
+      "text": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "type": "text",
+      "text": "example_user: Is anyone there?"
+    },
+    {
+      "type": "text",
+      "text": "example_assistant: Mind the third step.",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized"
+  },
+  "output_config": {
+    "effort": "high"
+  },
+  "max_tokens": 32000,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Let's get started."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "*The door is already open.*\n\n\"You're late,\" says Wren."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"The tide held me up.\""
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"It holds everyone up.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Not there. That's the lamp's hook.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
+    }
+  ]
+}
+
+=== thinking a little, unseen
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Write the next reply of this story as Wren."
+    },
+    {
+      "type": "text",
+      "text": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "type": "text",
+      "text": "example_user: Is anyone there?"
+    },
+    {
+      "type": "text",
+      "text": "example_assistant: Mind the third step.",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "thinking": {
+    "type": "adaptive",
+    "display": "omitted"
+  },
+  "output_config": {
+    "effort": "low"
+  },
+  "max_tokens": 32000,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Let's get started."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "*The door is already open.*\n\n\"You're late,\" says Wren."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"The tide held me up.\""
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"It holds everyone up.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Not there. That's the lamp's hook.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
+    }
+  ]
+}
+
+=== told not to think
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Write the next reply of this story as Wren."
+    },
+    {
+      "type": "text",
+      "text": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "type": "text",
+      "text": "example_user: Is anyone there?"
+    },
+    {
+      "type": "text",
+      "text": "example_assistant: Mind the third step.",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "stop_sequences": [
+    "\nWren:"
+  ],
+  "output_config": {
+    "effort": "low"
+  },
+  "max_tokens": 32000,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Let's get started."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "*The door is already open.*\n\n\"You're late,\" says Wren."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"The tide held me up.\""
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"It holds everyone up.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Not there. That's the lamp's hook.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
+    }
+  ]
+}
+
+=== left to itself, in the open
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Write the next reply of this story as Wren."
+    },
+    {
+      "type": "text",
+      "text": "Wren keeps the lamp at Farrow Point."
+    },
+    {
+      "type": "text",
+      "text": "example_user: Is anyone there?"
+    },
+    {
+      "type": "text",
+      "text": "example_assistant: Mind the third step.",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized"
+  },
+  "max_tokens": 32000,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Let's get started."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "*The door is already open.*\n\n\"You're late,\" says Wren."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"The tide held me up.\""
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"It holds everyone up.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "I hang up my coat.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[The storm is an hour away.]"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Not there. That's the lamp's hook.\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\""
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Stay in the scene.]"
+        }
+      ]
+    }
+  ]
+}
+
+=== a reply to go on from
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Go on from where the reply stops.",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "max_tokens": 200,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Where, then?\"",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"On the nail by the",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    }
+  ]
+}
+
+=== instructions alone
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Name three birds."
+    }
+  ],
+  "max_tokens": 32000,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "One word each.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    }
+  ]
+}
+
+=== with tools
+POST https://proxy.example/v1/messages HTTP/1.1
+accept: text/event-stream
+anthropic-version: 2023-06-01
+x-api-key: sk-test
+content-type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "Help with a character card."
+    },
+    {
+      "type": "text",
+      "text": "The card is below.\n\nname: Wren",
+      "cache_control": {
+        "type": "ephemeral",
+        "ttl": "1h"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "edit",
+      "description": "Changes a field.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "max_tokens": 32000,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Give her a temper.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Changing the description."
+        },
+        {
+          "type": "tool_use",
+          "id": "call_1",
+          "name": "edit",
+          "input": {
+            "field": "description",
+            "text": "Quick to anger."
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_1",
+          "content": "Done.",
+          "is_error": false,
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ]
+    }
+  ]
+}
+

@@ -52,6 +52,10 @@ impl LlmError {
         let detail = cleaned.as_str();
         let kind = if is_context_overflow(status, detail) {
             ErrorKind::ContextOverflow
+        } else if status == 402 && retry_after.is_some() {
+            // The replies being written at the moment hold all of a small balance at OpenRouter.
+            // It says how long to wait only then, and not when there is nothing left to pay with.
+            ErrorKind::RateLimited
         } else if is_quota_exhausted(code, detail) {
             ErrorKind::Invalid
         } else {
@@ -162,6 +166,49 @@ pub(crate) fn json_error_code(value: &serde_json::Value) -> Option<String> {
         return Some(code.to_string());
     }
     None
+}
+
+/// What an error body says went wrong, with what a router was told by the provider behind it. A
+/// router's own words are often just "Provider returned error", and the reason sits in
+/// `metadata.raw`, sometimes as JSON inside a string. `None` when it says nothing.
+pub(crate) fn told(body: &serde_json::Value) -> Option<String> {
+    fn read(body: &serde_json::Value, depth: u8) -> Option<String> {
+        if depth > 3 {
+            return None;
+        }
+        // Google wraps the errors in a stream in a list.
+        if let Some(list) = body.as_array() {
+            return list.iter().find_map(|body| read(body, depth + 1));
+        }
+        let error = &body["error"];
+        let said = [&error["message"], &body["message"], error, &body["detail"]]
+            .into_iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(str::trim)
+            .find(|text| !text.is_empty());
+        let raw = &error["metadata"]["raw"];
+        let behind = match raw.as_str() {
+            Some(raw) => match serde_json::from_str(raw) {
+                Ok(inner) => read(&inner, depth + 1),
+                Err(_) => Some(raw.trim().chars().take(500).collect()).filter(|raw: &String| !raw.is_empty()),
+            },
+            None => read(raw, depth + 1),
+        };
+        match (said, behind) {
+            (Some(said), Some(behind)) if said.eq_ignore_ascii_case("provider returned error") || said == behind => Some(behind),
+            (Some(said), Some(behind)) => Some(format!("{said}: {behind}")),
+            (said, behind) => behind.or(said.map(str::to_string)),
+        }
+    }
+    read(body, 0)
+}
+
+/// Whether a reply's reason for ending names a filter: the provider's own, or the model's refusal.
+/// Google's words reach an app as they are when a layer in between doesn't translate them.
+pub(crate) fn is_filter(reason: &str) -> bool {
+    let reason = reason.trim().to_ascii_lowercase();
+    reason.starts_with("content_filter")
+        || matches!(reason.as_str(), "refusal" | "safety" | "prohibited_content" | "blocklist" | "spii" | "recitation")
 }
 
 /// Replaces raw HTML gateway/proxy error pages (nginx/Cloudflare `504 Gateway Time-out`) with
@@ -389,6 +436,9 @@ mod tests {
         assert_eq!(openai_quota.kind, ErrorKind::Invalid);
         assert!(!openai_quota.retryable());
 
+        let busy = "This request would exceed your available credits given your current in-flight requests.";
+        assert!(LlmError::from_status(402, busy, Some(Duration::from_secs(5))).retryable());
+        assert!(!LlmError::from_status(402, "Insufficient credits", None).retryable());
         let credits = LlmError::from_status(429, "Your credit balance is too low to access the API.", None);
         assert_eq!(credits.kind, ErrorKind::Invalid);
         assert!(!credits.retryable());

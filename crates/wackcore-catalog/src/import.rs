@@ -2,14 +2,15 @@
 //!
 //! The feed is `{ providers: { <id>: { name, api, models: { <id>: Model } } }, models: { "<lab>/<id>":
 //! Model } }`, and a Model carries far more than is needed here. Only these are read: `name`,
-//! `type`, `tool_call`, `status`, `canonical_model_id`, `limit.context`, `limit.output`,
-//! `reasoning`, `reasoning_options`, `modalities.input` and `modalities.output`. Anything else
-//! (API formats, packages, prices, request settings) is never looked at, so a change there can't
-//! break a refresh.
+//! `type`, `tool_call`, `temperature`, `status`, `canonical_model_id`, `limit.context`,
+//! `limit.output`, `reasoning`, `reasoning_options`, `modalities.input`, `modalities.output` and
+//! `cost`. Anything else (API formats, packages, request settings) is never looked at, so a change
+//! there can't break a refresh.
 //!
 //! Each entry is read on its own: a value of the wrong kind is unknown, and an entry that isn't an
-//! object is skipped and counted. A model is left out only on evidence that an agent can't use it:
-//! a `type` other than chat, `tool_call: false`, or output with no text.
+//! object is skipped and counted. A model is left out only on evidence that no conversation can be
+//! had with it (a `type` other than chat, or output with no text), and by [`import`] also for
+//! `tool_call: false`, since an agent can't use it.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -29,9 +30,25 @@ pub struct Imported {
     pub skipped: usize,
 }
 
-/// Reads models.dev's feed. It fails only when the body is not the feed at all, or holds no model
-/// an app can use; each error is a sentence naming models.dev.
+/// Reads models.dev's feed, for an app whose models have to call tools. It fails only when the
+/// body is not the feed at all, or holds no model the app can use; each error is a sentence
+/// naming models.dev.
 pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Imported, String> {
+    let Imported { catalog, skipped } = import_all(app, body, captured)?;
+    let catalog = catalog.calling_tools();
+    if catalog.listings().next().is_none() {
+        return Err(nothing_for(app));
+    }
+    Ok(Imported { catalog, skipped })
+}
+
+fn nothing_for(app: &AppIdentity) -> String {
+    format!("models.dev's list had no models {} could read.", app.name())
+}
+
+/// [`import`] with the models that can't call tools as well, marked
+/// ([`Listing::no_tools`]): many of the ones people write stories with are among them.
+pub fn import_all(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Imported, String> {
     let feed: Value =
         serde_json::from_slice(body).map_err(|_| "models.dev sent something that isn't its model list.".to_string())?;
     let Some(providers) = feed.get("providers").and_then(Value::as_object) else {
@@ -64,7 +81,7 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Imported,
                             let own = format!("{provider_id}/{}", listing.id);
                             makers.contains_key(&own).then_some(own)
                         });
-                    listings.push(listing);
+                    listings.push(*listing);
                 }
                 Read::Unusable => {}
                 Read::Malformed => skipped += 1,
@@ -84,7 +101,7 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Imported,
             continue;
         }
         match read(id, model) {
-            Read::Listing(listing) => catalog.models.push(listing),
+            Read::Listing(listing) => catalog.models.push(*listing),
             Read::Unusable => {}
             Read::Malformed => skipped += 1,
         }
@@ -95,14 +112,14 @@ pub fn import(app: &AppIdentity, body: &[u8], captured: u64) -> Result<Imported,
     // A maker's record that no provider lists and nothing usable came of is still a model; only a
     // feed with nothing at all is refused.
     if catalog.listings().next().is_none() {
-        return Err(format!("models.dev's list had no models {} could read.", app.name()));
+        return Err(nothing_for(app));
     }
     Ok(Imported { catalog, skipped })
 }
 
 enum Read {
-    Listing(Listing),
-    /// A model an agent can't use: an embedding, image or speech model, or one without tools.
+    Listing(Box<Listing>),
+    /// Not a model to talk to: an embedding, image or speech model.
     Unusable,
     /// Not a model entry at all.
     Malformed,
@@ -117,25 +134,31 @@ fn read(id: &str, model: &Value) -> Read {
         model.get("modalities").and_then(|modalities| modalities.get("output")).and_then(Value::as_array).is_none_or(|kinds| {
             kinds.iter().any(|kind| kind.as_str() == Some("text"))
         });
-    if kind.is_some_and(|kind| kind != "chat") || model.get("tool_call").and_then(Value::as_bool) == Some(false) || !output_has_text {
+    if kind.is_some_and(|kind| kind != "chat") || !output_has_text {
         return Read::Unusable;
     }
     let limit = |key: &str| model.get("limit").and_then(|limit| limit.get(key)).and_then(tokens);
-    let reasons = model.get("reasoning").and_then(Value::as_bool);
-    Read::Listing(Listing {
+    let flag = |key: &str| model.get(key).and_then(Value::as_bool);
+    let reasons = flag("reasoning");
+    let options = model.get("reasoning_options").filter(|_| reasons != Some(false));
+    let efforts = efforts(options);
+    Read::Listing(Box::new(Listing {
         id: id.to_string(),
         name: model.get("name").and_then(Value::as_str).and_then(text).unwrap_or(id).to_string(),
         canonical: None,
         context: limit("context"),
         output: limit("output"),
         reasons,
-        efforts: if reasons == Some(false) { None } else { efforts(model.get("reasoning_options")) },
+        switches: efforts.is_none() && has_switch(options),
+        efforts,
         guessed: false,
         vision: model
             .get("modalities")
             .and_then(|modalities| modalities.get("input"))
             .and_then(Value::as_array)
             .map(|kinds| kinds.iter().filter_map(Value::as_str).any(|kind| kind == "image" || kind.starts_with("image/"))),
+        no_temperature: flag("temperature") == Some(false),
+        no_tools: flag("tool_call") == Some(false),
         deprecated: model.get("status").and_then(Value::as_str) == Some("deprecated"),
         released: model
             .get("release_date")
@@ -143,7 +166,8 @@ fn read(id: &str, model: &Value) -> Read {
             .map(str::trim)
             .filter(|date| (4..=10).contains(&date.len()) && date.chars().all(|c| c.is_ascii_digit() || c == '-'))
             .map(str::to_string),
-    })
+        price: crate::prices::price(model.get("cost")),
+    }))
 }
 
 /// Trimmed text that could be an id or a name.
@@ -182,6 +206,12 @@ fn efforts(options: Option<&Value>) -> Option<Vec<Level>> {
     levels.iter().any(|level| *level != Level::Off).then(|| levels.into_iter().collect())
 }
 
+/// Whether a model can also run without reasoning, by its `reasoning_options`.
+fn has_switch(options: Option<&Value>) -> bool {
+    let options = options.and_then(Value::as_array);
+    options.is_some_and(|options| options.iter().any(|option| option.get("type").and_then(Value::as_str) == Some("toggle")))
+}
+
 fn level(word: &str) -> Option<Level> {
     Some(match word.trim().to_ascii_lowercase().as_str() {
         "none" | "off" => Level::Off,
@@ -211,6 +241,7 @@ fn borrow_efforts(catalog: &mut Catalog) {
         if model.reasons == Some(true) && model.efforts.is_none() && let Some(efforts) = own.get(&model.id) {
             model.efforts = Some(efforts.clone());
             model.guessed = true;
+            model.switches = false;
         }
     }
     let makers: HashMap<String, Vec<Level>> =
@@ -223,6 +254,7 @@ fn borrow_efforts(catalog: &mut Catalog) {
             if let Some(efforts) = listing.canonical.as_ref().and_then(|canonical| makers.get(canonical)) {
                 listing.efforts = Some(efforts.clone());
                 listing.guessed = true;
+                listing.switches = false;
             }
         }
     }
@@ -261,6 +293,7 @@ mod tests {
                             "canonical_model_id": "anthropic/claude-opus-5-5"
                         },
                         "claude-old": { "name": "Claude Old", "tool_call": true, "reasoning": true, "status": "deprecated",
+                            "cost": { "input": 15, "output": 75, "cache_read": 1.5, "context_over_200k": { "input": 30, "output": 112.5 } },
                             "reasoning_options": [{ "type": "toggle" }, { "type": "effort", "values": ["high"] }],
                             "limit": { "context": "200k", "output": -1 } }
                     }
@@ -271,10 +304,11 @@ mod tests {
                         "anthropic/claude-opus-5.5": { "name": "Opus via gateway", "tool_call": true, "reasoning": true,
                             "reasoning_options": [{ "type": "budget_tokens", "min": 1024 }],
                             "canonical_model_id": "anthropic/claude-opus-5-5", "limit": { "context": 0, "output": 64000 } },
-                        "toggle-only": { "name": "Toggle", "tool_call": true, "reasoning": true, "reasoning_options": [{ "type": "toggle" }] },
+                        "toggle-only": { "name": "Toggle", "tool_call": true, "reasoning": true, "cost": { "input": 0, "output": 0 }, "reasoning_options": [{ "type": "toggle" }] },
                         "yes-reasoning": { "name": "Yes", "tool_call": true, "reasoning": "yes", "reasoning_options": [{ "type": "effort", "values": [null, 3] }] },
                         "embedder": { "name": "Embed", "type": "embedding" },
-                        "no-tools": { "name": "No tools", "tool_call": false },
+                        "no-tools": { "name": "No tools", "tool_call": false, "temperature": true },
+                        "no-dials": { "name": "No dials", "tool_call": true, "temperature": false, "reasoning": false, "reasoning_options": [{ "type": "toggle" }] },
                         "painter": { "name": "Painter", "tool_call": true, "modalities": { "input": ["text"], "output": ["image"] } },
                         "not-a-model": "oops",
                         "": { "name": "blank id" }
@@ -320,7 +354,7 @@ mod tests {
         let Imported { catalog, .. } = imported();
         let gateway = catalog.providers.iter().find(|provider| provider.id == "gateway").unwrap();
         let ids: Vec<&str> = gateway.models.iter().map(|listing| listing.id.as_str()).collect();
-        assert_eq!(ids, ["anthropic/claude-opus-5.5", "toggle-only", "yes-reasoning"]);
+        assert_eq!(ids, ["anthropic/claude-opus-5.5", "no-dials", "toggle-only", "yes-reasoning"]);
         assert!(catalog.models.iter().all(|model| model.id != "openai/whisper"));
         let yes = listing(&catalog, "gateway", "yes-reasoning");
         assert_eq!((yes.reasons, yes.efforts.clone(), yes.vision), (None, None, None), "wrong kinds are unknown");
@@ -338,6 +372,46 @@ mod tests {
         assert!(old.deprecated);
         assert_eq!((old.context, old.output), (None, None), "text and negatives are unknown");
         assert_eq!(listing(&catalog, "gateway", "toggle-only").efforts, None, "a toggle alone says nothing about efforts");
+    }
+
+    #[test]
+    fn a_model_without_tools_is_kept_for_those_who_ask() {
+        let body = feed().to_string();
+        let Imported { catalog, skipped } = import_all(&crate::test_app(), body.as_bytes(), 1_764_000_000_000).unwrap();
+        assert_eq!(skipped, 4);
+        let gateway = catalog.providers.iter().find(|provider| provider.id == "gateway").unwrap();
+        let ids: Vec<&str> = gateway.models.iter().map(|listing| listing.id.as_str()).collect();
+        assert_eq!(ids, ["anthropic/claude-opus-5.5", "no-dials", "no-tools", "toggle-only", "yes-reasoning"], "a painter is still no use");
+        let marked: Vec<&str> = catalog.listings().filter(|listing| listing.no_tools).map(|listing| listing.id.as_str()).collect();
+        assert_eq!(marked, ["no-tools"]);
+        assert_eq!(catalog.calling_tools(), imported().catalog, "the rest is what the others get");
+
+        let only = json!({ "providers": { "x": { "models": { "m": { "tool_call": false } } } } }).to_string();
+        assert!(import_all(&crate::test_app(), only.as_bytes(), 0).is_ok());
+        assert_eq!(import(&crate::test_app(), only.as_bytes(), 0).unwrap_err(), "models.dev's list had no models WackCode could read.");
+    }
+
+    #[test]
+    fn a_switch_and_a_missing_temperature_are_told() {
+        let Imported { catalog, .. } = imported();
+        let told = |provider: &str, id: &str| {
+            let listing = listing(&catalog, provider, id);
+            (listing.switches, listing.no_temperature)
+        };
+        assert_eq!(told("gateway", "toggle-only"), (true, false));
+        assert_eq!(told("anthropic", "claude-old"), (false, false), "Off is among its efforts");
+        assert_eq!(told("gateway", "no-dials"), (false, true), "there is nothing to switch off");
+        assert_eq!(told("gateway", "anthropic/claude-opus-5.5"), (false, false), "nobody said");
+    }
+
+    #[test]
+    fn a_listing_has_what_its_own_provider_charges() {
+        let Imported { catalog, .. } = imported();
+        let price = listing(&catalog, "anthropic", "claude-old").price.clone().unwrap();
+        assert_eq!((price.rates.input, price.rates.output, price.rates.cache_read), (15.0, 75.0, Some(1.5)));
+        assert_eq!(price.for_prompt(300_000).input, 30.0);
+        assert_eq!(listing(&catalog, "gateway", "toggle-only").price, None, "free, or paid for some other way");
+        assert_eq!(listing(&catalog, "gateway", "anthropic/claude-opus-5.5").price, None, "never its maker's");
     }
 
     #[test]

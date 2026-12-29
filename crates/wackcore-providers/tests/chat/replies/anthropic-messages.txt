@@ -1,0 +1,441 @@
+=== counted-in-full
+Text("Yes.")
+-> EndTurn
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-opus-5-6",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 12,
+            output: 505,
+            cache_read: 300,
+            cache_write: 240,
+        },
+    ),
+    reasoning_tokens: Some(
+        163,
+    ),
+    cache_write_hour: 200,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "end_turn",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "",
+      "signature": "c2ln"
+    },
+    {
+      "type": "text",
+      "text": "Yes."
+    }
+  ]
+}
+
+=== mended-tool-input
+ToolStart { id: "toolu_1", name: "grep" }
+ToolInput { id: "toolu_1", json: "{\"pattern\": \"\\d+\", \"text\": \"a\nb\"}" }
+ToolStart { id: "toolu_2", name: "read" }
+ToolInput { id: "toolu_2", json: "\"{\\\"path\\\": \\\"a.rs\\\"}\"" }
+ToolStart { id: "toolu_3", name: "write" }
+ToolInput { id: "toolu_3", json: "{\"path\": \"b.rs\", \"text\": \"cut" }
+-> MaxTokens
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-opus-5-5",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 12,
+            output: 32000,
+            cache_read: 300,
+            cache_write: 40,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "max_tokens",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "toolu_1",
+      "name": "grep",
+      "input": {
+        "pattern": "\\d+",
+        "text": "a\nb"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_2",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_3",
+      "name": "write",
+      "input": "{\"path\": \"b.rs\", \"text\": \"cut"
+    }
+  ]
+}
+
+=== overloaded-halfway
+Text("Half")
+-> Unavailable: Overloaded
+known by then: Some(
+    Details {
+        id: Some(
+            "msg_1",
+        ),
+        model: Some(
+            "claude-opus-5-5",
+        ),
+        provider: None,
+        usage: Some(
+            Usage {
+                input: 12,
+                output: 1,
+                cache_read: 300,
+                cache_write: 40,
+            },
+        ),
+        reasoning_tokens: None,
+        cache_write_hour: 0,
+        cache_reported: true,
+        cost: None,
+        stop: None,
+    },
+)
+
+=== paused
+Text("One moment")
+-> Other("pause_turn")
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-opus-5-5",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 12,
+            output: 3,
+            cache_read: 300,
+            cache_write: 40,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "pause_turn",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "One moment"
+    }
+  ]
+}
+
+=== proxy-without-usage
+Text("ok")
+-> EndTurn
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "stop_sequence",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "ok"
+    }
+  ]
+}
+
+=== refusal
+-> Refusal
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-opus-5-5",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 12,
+            output: 0,
+            cache_read: 300,
+            cache_write: 40,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "refusal",
+    ),
+}
+{
+  "role": "assistant",
+  "content": []
+}
+
+=== server-tool
+-> EndTurn
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-opus-5-5",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 12,
+            output: 7,
+            cache_read: 300,
+            cache_write: 40,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "end_turn",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "opaque",
+      "format": "anthropic-messages",
+      "value": {
+        "type": "server_tool_use",
+        "id": "srvtoolu_1",
+        "name": "tool_search_tool_bm25",
+        "input": {
+          "query": "browser"
+        }
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "anthropic-messages",
+      "value": {
+        "type": "tool_search_tool_result",
+        "tool_use_id": "srvtoolu_1",
+        "content": {
+          "type": "tool_search_tool_search_result",
+          "tool_references": [
+            {
+              "type": "tool_reference",
+              "tool_name": "browser"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "text",
+      "text": "Found it."
+    }
+  ]
+}
+
+=== text
+Text("Hello, wörld 🦀.")
+-> EndTurn
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-opus-5-5",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 12,
+            output: 9,
+            cache_read: 300,
+            cache_write: 40,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "end_turn",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+
+=== the-window-is-full
+Text("And then")
+-> MaxTokens
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-haiku-4-5",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 199000,
+            output: 900,
+            cache_read: 0,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "model_context_window_exceeded",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "And then"
+    }
+  ]
+}
+
+=== thinking-and-tools
+Thinking("Look first.")
+Text("Reading.")
+ToolStart { id: "toolu_1", name: "read" }
+ToolInput { id: "toolu_1", json: "" }
+ToolInput { id: "toolu_1", json: "{\"path\":" }
+ToolInput { id: "toolu_1", json: " \"a.rs\", \"line\": 3}" }
+ToolStart { id: "toolu_2", name: "now" }
+-> ToolUse
+Details {
+    id: Some(
+        "msg_1",
+    ),
+    model: Some(
+        "claude-opus-5-5",
+    ),
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 12,
+            output: 25,
+            cache_read: 300,
+            cache_write: 40,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "tool_use",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first.",
+      "signature": "c2lnbmVk"
+    },
+    {
+      "type": "opaque",
+      "format": "anthropic-messages",
+      "value": {
+        "type": "redacted_thinking",
+        "data": "aGlkZGVu"
+      }
+    },
+    {
+      "type": "text",
+      "text": "Reading."
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_1",
+      "name": "read",
+      "input": {
+        "path": "a.rs",
+        "line": 3
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_2",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+
+=== too-long
+-> ContextOverflow: prompt is too long: 250000 tokens > 200000 maximum
+known by then: None
+

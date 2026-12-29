@@ -1,0 +1,10 @@
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[{"index":0,"delta":{"content":"\"Mind the third step.\""},"finish_reason":null}]}
+
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[{"index":0,"delta":{},"finish_reason":"stop","native_finish_reason":"end_turn"}]}
+
+data: {"id":"gen-1","object":"chat.completion.chunk","model":"anthropic/claude-haiku-5.5","provider":"Anthropic","choices":[],"usage":{"prompt_tokens":5000,"completion_tokens":120,"total_tokens":5120,"cost":0.00121,"is_byok":false,"prompt_tokens_details":{"cached_tokens":4000,"cache_write_tokens":900},"cost_details":{"upstream_inference_cost":null},"completion_tokens_details":{"reasoning_tokens":80}}}
+
+data: [DONE]
+

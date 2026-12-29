@@ -14,10 +14,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Block, Delta, DeltaSink, Effort, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
+    Answer, Block, Delta, DeltaSink, Details, Effort, Extras, LlmError, Message, Request, Response, Role, StopReason, Usage, WireFormat,
     anthropic::tool_input,
-    chat::decode_typed_content,
+    chat::{self, decode_typed_content},
+    compat::Compat,
     error::ErrorKind,
+    layout::{Layout, Speaker},
     model::{format_tool_error, synthetic_call_id},
 };
 
@@ -37,47 +39,84 @@ pub fn body(request: &Request) -> Value {
         body.insert("reasoning_effort".into(), json!(level));
     }
 
-    let mut ids = ToolIdMap::default();
-    let mut call_names: HashMap<&str, &str> = HashMap::new();
-    for message in &request.messages {
-        for (id, name, _) in message.tool_uses() {
-            call_names.insert(id, name);
-            ids.normalize(id);
-        }
-    }
-
+    let (mut ids, mut call_names) = (ids(request), HashMap::new());
     let mut messages = Vec::new();
     let system: Vec<&str> = request.system.iter().map(|part| part.text.as_str()).collect();
     if !system.is_empty() {
         messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
     }
     for message in &request.messages {
-        push_message(message, &mut ids, &call_names, &mut messages);
+        push_message(message, &mut ids, &mut call_names, &mut messages);
     }
     body.insert("messages".into(), Value::Array(messages));
 
-    let tools: Vec<Value> = request
-        .tools
-        .iter()
-        .map(|tool| {
-            json!({
-                "type": "function",
-                "function": { "name": tool.name, "description": tool.description, "parameters": tool.input_schema },
-            })
-        })
-        .collect();
+    let tools = chat::tools(request);
     if !tools.is_empty() {
         body.insert("tools".into(), Value::Array(tools));
     }
     Value::Object(body)
 }
 
-fn push_message(
-    message: &Message,
+/// What a chat sends: [`body`] with everything [`Extras`] asks for that Mistral takes.
+pub fn answer_body(request: &Request, extras: &Extras, compat: &Compat) -> Value {
+    let layout = Layout::new(request, extras, WireFormat::MistralConversations, compat.places);
+    let mut body = Map::new();
+    body.insert("model".into(), json!(request.model));
+    body.insert("stream".into(), json!(true));
+    if let Some(max) = request.output_cap(request.max_output_tokens) {
+        body.insert("max_tokens".into(), json!(max));
+    }
+    chat::put_sampling(request, extras, compat, "random_seed", &mut body);
+    let effort = if extras.thinking.off { Some("none") } else { request.effort.map(Effort::as_str) };
+    if let Some(effort) = effort {
+        body.insert("reasoning_effort".into(), json!(effort));
+    }
+
+    let (mut ids, mut call_names) = (ids(request), HashMap::new());
+    let mut messages = Vec::new();
+    let system: Vec<&str> = request.system.iter().map(|part| part.text.as_str()).filter(|text| !text.is_empty()).collect();
+    if !system.is_empty() {
+        messages.push(json!({ "role": "system", "content": system.join("\n\n") }));
+    }
+    for turn in &layout.turns {
+        match turn.speaker {
+            Speaker::System => messages.push(json!({ "role": "system", "content": turn.message.text() })),
+            Speaker::User | Speaker::Assistant => push_message(&turn.message, &mut ids, &mut call_names, &mut messages),
+        }
+    }
+    // Without this Mistral refuses to end on the assistant's words rather than go on from them.
+    if let Some(last) = messages.last_mut().filter(|last| last["role"] == "assistant") {
+        last["prefix"] = json!(true);
+    }
+    body.insert("messages".into(), Value::Array(messages));
+
+    let tools = chat::tools(request);
+    if !tools.is_empty() {
+        body.insert("tools".into(), Value::Array(tools));
+    }
+    Value::Object(body)
+}
+
+/// The ids that every call in the conversation is sent under.
+fn ids(request: &Request) -> ToolIdMap {
+    let mut ids = ToolIdMap::default();
+    for message in &request.messages {
+        for (id, ..) in message.tool_uses() {
+            ids.normalize(id);
+        }
+    }
+    ids
+}
+
+/// `call_names` holds the tools of the calls so far, by their ids. Another provider may use an id
+/// again for a later call, and a result answers the latest one before it.
+fn push_message<'a>(
+    message: &'a Message,
     ids: &mut ToolIdMap,
-    call_names: &HashMap<&str, &str>,
+    call_names: &mut HashMap<&'a str, &'a str>,
     out: &mut Vec<Value>,
 ) {
+    call_names.extend(message.tool_uses().map(|(id, name, _)| (id, name)));
     match message.role {
         Role::Assistant => {
             let text = message.text();
@@ -223,6 +262,8 @@ fn hash_base62_9(input: &str, salt: u64) -> String {
 
 #[derive(Default)]
 struct Call {
+    /// As the server has it, which may be another call's too.
+    sent_id: String,
     id: String,
     name: String,
     arguments: String,
@@ -236,6 +277,7 @@ pub struct Decoder {
     calls: BTreeMap<u64, Call>,
     finish: Option<String>,
     usage: Option<Usage>,
+    details: Details,
 }
 
 impl Decoder {
@@ -255,10 +297,19 @@ impl Decoder {
                 cache_read: cached,
                 cache_write: 0,
             });
+            self.details.usage = self.usage;
+            self.details.cache_reported |= usage["prompt_tokens_details"]["cached_tokens"].is_u64();
+            self.details.reasoning_tokens = usage["completion_tokens_details"]["reasoning_tokens"].as_u64();
+        }
+        for (kept, key) in [(&mut self.details.id, "id"), (&mut self.details.model, "model")] {
+            if let Some(value) = data[key].as_str().filter(|value| !value.is_empty()) {
+                *kept = Some(value.to_string());
+            }
         }
         let choice = &data["choices"][0];
         if let Some(finish) = choice["finish_reason"].as_str() {
             self.finish = Some(finish.to_string());
+            self.details.stop = self.finish.clone();
         }
         let delta = &choice["delta"];
         if let Some(piece) = delta["content"].as_str().filter(|piece| !piece.is_empty()) {
@@ -274,11 +325,16 @@ impl Decoder {
             }
         }
         for call in delta["tool_calls"].as_array().into_iter().flatten() {
-            let slot = crate::model::call_slot(&self.calls, call, |entry| entry.id.as_str());
-            let entry = self.calls.entry(slot).or_default();
-            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty()) {
-                entry.id = id.to_string();
+            let slot = crate::model::call_slot(&self.calls, call, |entry| entry.sent_id.as_str());
+            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty())
+                && self.calls.get(&slot).is_none_or(|entry| entry.sent_id != id)
+            {
+                let others = self.calls.iter().filter(|(other, _)| **other != slot).map(|(_, call)| call.id.as_str());
+                let own = crate::model::own_call_id(id, others);
+                let entry = self.calls.entry(slot).or_default();
+                (entry.sent_id, entry.id) = (id.to_string(), own);
             }
+            let entry = self.calls.entry(slot).or_default();
             if let Some(name) = call["function"]["name"].as_str().filter(|name| !name.is_empty()) {
                 crate::model::merge_name(&mut entry.name, name);
             }
@@ -294,6 +350,19 @@ impl Decoder {
             }
         }
         Ok(())
+    }
+
+    pub fn details(&self) -> &Details {
+        &self.details
+    }
+
+    /// [`Decoder::finish`] with everything else the provider said.
+    pub fn answer(mut self) -> Result<Answer, LlmError> {
+        let details = std::mem::take(&mut self.details);
+        if details.stop.as_deref() == Some("error") {
+            return Err(LlmError::new(ErrorKind::Unavailable, "The provider hit an error partway through the reply."));
+        }
+        Ok(Answer { response: self.finish()?, others: Vec::new(), details })
     }
 
     pub fn finish(self) -> Result<Response, LlmError> {
@@ -312,18 +381,22 @@ impl Decoder {
             content.push(Block::Text { text: self.text });
         }
         let mut called = false;
-        for (_index, call) in self.calls {
+        for call in self.calls.into_values() {
+            // The reply ended before it said what it was calling. Sent back, no server would take that.
+            if call.name.is_empty() {
+                continue;
+            }
             called = true;
             let id = if call.id.is_empty() { hash_base62_9(&synthetic_call_id(), 0) } else { call.id };
             content.push(Block::ToolUse { id, name: call.name, input: tool_input(&call.arguments) });
         }
         let stop = match finish.as_str() {
-            _ if called => StopReason::ToolUse,
             "stop" => StopReason::EndTurn,
             "length" | "model_length" => StopReason::MaxTokens,
             "content_filter" => StopReason::Refusal,
             other => StopReason::Other(other.to_string()),
         };
+        let stop = stop.having_called(called);
         Ok(Response { message: Message { role: Role::Assistant, content }, stop, usage: self.usage })
     }
 }
@@ -433,5 +506,73 @@ data: [DONE]
         assert_ne!(id1, id2);
         assert_eq!(built["messages"][1]["tool_call_id"], id1);
         assert_eq!(built["messages"][2]["tool_call_id"], id2);
+    }
+
+    #[test]
+    fn a_reply_that_was_cut_off_or_declined_says_so_whatever_it_called() {
+        let ends = |call: Value, reason: &str| {
+            let mut decoder = Decoder::default();
+            decoder.event(&json!({ "choices": [{ "delta": { "tool_calls": [call] }, "finish_reason": reason }] }), &|_| {}).unwrap();
+            decoder.finish().unwrap()
+        };
+        let call = json!({ "index": 0, "id": "AbCdEf123", "function": { "name": "edit", "arguments": "{\"text\": \"She wa" } });
+        for (reason, stop) in [
+            ("length", StopReason::MaxTokens),
+            ("model_length", StopReason::MaxTokens),
+            ("content_filter", StopReason::Refusal),
+            ("tool_calls", StopReason::ToolUse),
+            ("stop", StopReason::ToolUse),
+        ] {
+            assert_eq!(ends(call.clone(), reason).stop, stop, "{reason}");
+        }
+        let nameless = ends(json!({ "index": 0, "id": "AbCdEf123", "function": { "arguments": "" } }), "length");
+        assert_eq!((nameless.message.content.len(), nameless.stop), (0, StopReason::MaxTokens), "it never became a call");
+    }
+
+    #[test]
+    fn a_result_is_named_after_its_own_call_when_a_later_one_has_the_same_id() {
+        let turn = |tool: &str| {
+            [
+                Message {
+                    role: Role::Assistant,
+                    content: vec![Block::ToolUse { id: "functions.edit:0".into(), name: tool.into(), input: json!({}) }],
+                },
+                Message::tool_results([Block::result("functions.edit:0", "Done.")]),
+            ]
+        };
+        let request = Request::new("mistral-large-4").message(Message::user("Go.")).messages(turn("edit")).messages(turn("read"));
+        let compat = Compat::resolve(WireFormat::MistralConversations, "https://api.mistral.ai", &request.model);
+        for sent in [body(&request), answer_body(&request, &Extras::default(), &compat)] {
+            assert_eq!([&sent["messages"][2]["name"], &sent["messages"][4]["name"]], ["edit", "read"]);
+        }
+    }
+
+    /// Some servers give every call of a reply the same id, and no result could be told from another then.
+    #[test]
+    fn two_calls_of_a_reply_never_share_an_id() {
+        let stream = r#"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call","function":{"name":"read","arguments":"{\"path\":"}},{"index":1,"id":"call","function":{"name":"ls","arguments":"{\"path\":"}}]}}]}
+
+data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call","function":{"arguments":"\"a.rs\"}"}},{"index":1,"id":"call","function":{"arguments":"\"src\"}"}}]}}]}
+
+data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+
+"#;
+        let collected = testing::Collected::default();
+        let mut decoder = Decoder::default();
+        for event in testing::events(stream) {
+            decoder.event(&event, &|delta| collected.push(delta)).unwrap();
+        }
+        let response = decoder.finish().unwrap();
+        let calls: Vec<_> = response.message.tool_uses().map(|(id, name, input)| (id, name, input["path"].as_str())).collect();
+        assert_eq!(calls, [("call", "read", Some("a.rs")), ("call_2", "ls", Some("src"))]);
+        let deltas = collected.0.lock().unwrap();
+        let started: Vec<_> = deltas.iter().filter_map(|delta| if let Delta::ToolStart { id, name } = delta { Some((id.as_str(), name.as_str())) } else { None }).collect();
+        assert_eq!(started, [("call", "read"), ("call_2", "ls")]);
+        let written = |of: &str| -> String {
+            deltas.iter().filter_map(|delta| if let Delta::ToolInput { id, json } = delta { (id == of).then_some(json.as_str()) } else { None }).collect()
+        };
+        assert!(written("call").contains("a.rs") && written("call_2").contains("src"));
     }
 }

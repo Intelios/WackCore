@@ -1,0 +1,424 @@
+=== a story
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "max_tokens": 800,
+  "temperature": 0.85,
+  "top_p": 0.95,
+  "frequency_penalty": 0.2,
+  "presence_penalty": -0.1,
+  "stop": [
+    "\nWren:",
+    "\n"
+  ],
+  "seed": 7,
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren.\n\nWren keeps the lamp at Farrow Point.\n\nexample_user: Is anyone there?\n\nexample_assistant: Mind the third step."
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "user",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "user",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== thinking hard, in the open
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 1,
+  "top_p": 0.9,
+  "extra_body": {
+    "google": {
+      "thinking_config": {
+        "include_thoughts": true,
+        "thinking_budget": 24576
+      }
+    }
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren.\n\nWren keeps the lamp at Farrow Point.\n\nexample_user: Is anyone there?\n\nexample_assistant: Mind the third step."
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "user",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "user",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== thinking a little, unseen
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "extra_body": {
+    "google": {
+      "thinking_config": {
+        "include_thoughts": false,
+        "thinking_budget": 1024
+      }
+    }
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren.\n\nWren keeps the lamp at Farrow Point.\n\nexample_user: Is anyone there?\n\nexample_assistant: Mind the third step."
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "user",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "user",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== told not to think
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.85,
+  "top_p": 0.95,
+  "frequency_penalty": 0.2,
+  "presence_penalty": -0.1,
+  "stop": [
+    "\nWren:",
+    "\n"
+  ],
+  "seed": 7,
+  "extra_body": {
+    "google": {
+      "thinking_config": {
+        "thinking_budget": 0
+      }
+    }
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren.\n\nWren keeps the lamp at Farrow Point.\n\nexample_user: Is anyone there?\n\nexample_assistant: Mind the third step."
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "user",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "user",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== left to itself, in the open
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "extra_body": {
+    "google": {
+      "thinking_config": {
+        "include_thoughts": true
+      }
+    }
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Write the next reply of this story as Wren.\n\nWren keeps the lamp at Farrow Point.\n\nexample_user: Is anyone there?\n\nexample_assistant: Mind the third step."
+    },
+    {
+      "role": "assistant",
+      "content": "*The door is already open.*\n\n\"You're late,\" says Wren."
+    },
+    {
+      "role": "user",
+      "content": "\"The tide held me up.\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"It holds everyone up.\""
+    },
+    {
+      "role": "user",
+      "content": "I hang up my coat."
+    },
+    {
+      "role": "user",
+      "content": "[The storm is an hour away.]"
+    },
+    {
+      "role": "assistant",
+      "content": "\"Not there. That's the lamp's hook.\""
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "user",
+      "content": "[Stay in the scene.]"
+    }
+  ]
+}
+
+=== a reply to go on from
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "max_tokens": 200,
+  "messages": [
+    {
+      "role": "system",
+      "content": "Go on from where the reply stops."
+    },
+    {
+      "role": "user",
+      "content": "\"Where, then?\""
+    },
+    {
+      "role": "assistant",
+      "content": "\"On the nail by the "
+    }
+  ]
+}
+
+=== instructions alone
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Name three birds."
+    },
+    {
+      "role": "user",
+      "content": "One word each."
+    }
+  ]
+}
+
+=== with tools
+POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions HTTP/1.1
+accept: text/event-stream
+authorization: Bearer sk-test
+content-type: application/json
+
+{
+  "model": "gemini-2.5-flash",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Help with a character card.\n\nThe card is below.\n\nname: Wren"
+    },
+    {
+      "role": "user",
+      "content": "Give her a temper."
+    },
+    {
+      "role": "assistant",
+      "content": "Changing the description.",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"field\":\"description\",\"text\":\"Quick to anger.\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "Done."
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "edit",
+        "description": "Changes a field.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+

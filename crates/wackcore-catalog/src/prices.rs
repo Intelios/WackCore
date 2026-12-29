@@ -19,9 +19,9 @@
 //!   change keep the price they ran at, and a model the feed drops keeps its last one.
 //! - **Open or closed.** The list also says whose weights can be downloaded
 //!   ([`Prices::open_weights`]), priced or not. A model nobody speaks for is unknown, not closed.
-//! - **Separate from the [`Catalog`](crate::Catalog).** That lists models an agent can use. This
-//!   also covers models without tool support, and is small enough to keep in an app's own storage
-//!   ([`Prices::to_json`], [`Prices::parse`]).
+//! - **Separate from the [`Catalog`](crate::Catalog).** That says what each host's models can do.
+//!   This is by name alone, and small enough to keep in an app's own storage ([`Prices::to_json`],
+//!   [`Prices::parse`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
@@ -497,7 +497,7 @@ fn with_hour_writes(mut price: Price) -> Price {
 }
 
 /// A `cost`, when it says what input and output cost. Anything odd in it is unknown.
-fn price(cost: Option<&Value>) -> Option<Price> {
+pub(crate) fn price(cost: Option<&Value>) -> Option<Price> {
     let cost = cost?;
     let rate = |from: &Value, key: &str| from.get(key).and_then(Value::as_f64).filter(|rate| (0.0..=MAX_RATE).contains(rate));
     let rates = Rates {
@@ -880,7 +880,7 @@ mod tests {
             assert!(listed.was.windows(2).all(|pair| pair[0].until < pair[1].until), "{name}");
         }
         assert!(prices.weights.len() > 600 && prices.weights.keys().all(|name| &spell(name) == name), "{} names", prices.weights.len());
-        for (name, open) in [("claude-opus-5.5", false), ("glm-5.3", true), ("glm-5.4", false), ("gpt-oss:120b", true), ("muse-spark-open", true), ("gemma4:31b", true), ("beam:cloud", true)] {
+        for (name, open) in [("claude-opus-5.5", false), ("glm-5.3", true), ("glm-5.4", true), ("gpt-oss:120b", true), ("muse-spark-open", true), ("gemma4:31b", true), ("beam:cloud", true)] {
             assert_eq!(prices.open_weights(name), Some(open), "{name}");
         }
         for (name, from) in [("claude-opus-5-5", "anthropic"), ("gpt-6-1-sol", "openai"), ("gemini-4-neon", "google"), ("glm-5-3", "zai")] {

@@ -1,0 +1,355 @@
+=== blocked-prompt
+-> Refusal
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 9,
+            output: 0,
+            cache_read: 0,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "SAFETY",
+    ),
+}
+{
+  "role": "assistant",
+  "content": []
+}
+
+=== calls-without-ids
+ToolStart { id: "made-up-1", name: "read" }
+ToolInput { id: "made-up-1", json: "{\"zebra\":1,\"apple\":2}" }
+ToolStart { id: "made-up-2", name: "read" }
+ToolInput { id: "made-up-2", json: "{}" }
+-> ToolUse
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "STOP",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "made-up-1",
+      "name": "read",
+      "input": {
+        "zebra": 1,
+        "apple": 2
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "call_meta",
+        "call_id": "made-up-1",
+        "signature": "Y2FsbA==",
+        "server_id": false
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "made-up-2",
+      "name": "read",
+      "input": {}
+    }
+  ]
+}
+
+=== cut-by-the-cap
+Text("Half")
+-> MaxTokens
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 32,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "MAX_TOKENS",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== error-in-a-list
+-> RateLimited: Quota exceeded
+known by then: None
+
+=== error-in-stream
+Text("Half")
+-> Unavailable: The model is overloaded.
+known by then: None
+
+=== malformed-call
+-> Other("MALFORMED_FUNCTION_CALL")
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "MALFORMED_FUNCTION_CALL",
+    ),
+}
+{
+  "role": "assistant",
+  "content": []
+}
+
+=== safety
+-> Refusal
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 32,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "SAFETY",
+    ),
+}
+{
+  "role": "assistant",
+  "content": []
+}
+
+=== signed-text
+Text("One. Two. Three.")
+-> EndTurn
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "STOP",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "One. Two."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "text_signature",
+        "signature": "dHdv"
+      }
+    },
+    {
+      "type": "text",
+      "text": " Three."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "part",
+        "part": {
+          "executableCode": {
+            "code": "1"
+          },
+          "thoughtSignature": "Y29kZQ=="
+        }
+      }
+    }
+  ]
+}
+
+=== text
+Text("Hello, wörld 🦀.")
+-> EndTurn
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 32,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "STOP",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+
+=== thoughts-and-calls
+Thinking("Look first.")
+Text("Reading.")
+ToolStart { id: "fc-1", name: "read" }
+ToolInput { id: "fc-1", json: "{\"path\":\"a.rs\",\"line\":3}" }
+ToolStart { id: "fc-2", name: "now" }
+ToolInput { id: "fc-2", json: "{}" }
+-> ToolUse
+Details {
+    id: None,
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 32,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: Some(
+        12,
+    ),
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "STOP",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "thought_signature",
+        "text": "Look first.",
+        "signature": "dGhvdWdodA=="
+      }
+    },
+    {
+      "type": "text",
+      "text": "Reading."
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "part",
+        "part": {
+          "text": "",
+          "thoughtSignature": "dGV4dA=="
+        }
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "fc-1",
+      "name": "read",
+      "input": {
+        "path": "a.rs",
+        "line": 3
+      }
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "call_meta",
+        "call_id": "fc-1",
+        "signature": "Y2FsbA==",
+        "server_id": true
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "fc-2",
+      "name": "now",
+      "input": {}
+    },
+    {
+      "type": "opaque",
+      "format": "google-generative-ai",
+      "value": {
+        "type": "call_meta",
+        "call_id": "fc-2",
+        "signature": null,
+        "server_id": true
+      }
+    }
+  ]
+}
+

@@ -1,6 +1,6 @@
 [package]
 name = "wackcore-agent"
-description = "Keeping a long conversation inside a model's context window: when to compact, where to cut, how to summarise."
+description = "Keeping a long conversation inside a model's context window, and mending the input of tool calls."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,8 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+serde_json.workspace = true
 wackcore-providers.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 tokio.workspace = true

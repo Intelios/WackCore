@@ -1,0 +1,221 @@
+=== calls-without-ids
+ToolStart { id: "made-up-1", name: "now" }
+ToolInput { id: "made-up-1", json: "{}" }
+-> ToolUse
+Details {
+    id: Some(
+        "c1",
+    ),
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "tool_calls",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "made-up-2",
+      "name": "read",
+      "input": {}
+    },
+    {
+      "type": "tool_use",
+      "id": "made-up-1",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+
+=== cut-by-the-cap
+Text("Half")
+-> MaxTokens
+Details {
+    id: Some(
+        "c1",
+    ),
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "length",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== error-in-stream
+-> RateLimited: Too many requests
+known by then: None
+
+=== fell-over
+Text("Half")
+-> Unavailable: The provider hit an error partway through the reply.
+known by then: Some(
+    Details {
+        id: Some(
+            "m1",
+        ),
+        model: Some(
+            "mistral-large-4",
+        ),
+        provider: None,
+        usage: None,
+        reasoning_tokens: None,
+        cache_write_hour: 0,
+        cache_reported: false,
+        cost: None,
+        stop: Some(
+            "error",
+        ),
+    },
+)
+
+=== model-length
+Text("Half")
+-> MaxTokens
+Details {
+    id: Some(
+        "c1",
+    ),
+    model: None,
+    provider: None,
+    usage: None,
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "model_length",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Half"
+    }
+  ]
+}
+
+=== text
+Text("Hello, wörld 🦀.")
+-> EndTurn
+Details {
+    id: Some(
+        "c1",
+    ),
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 49,
+            output: 9,
+            cache_read: 1408,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: true,
+    cost: None,
+    stop: Some(
+        "stop",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello, wörld 🦀."
+    }
+  ]
+}
+
+=== thinking-and-tools
+Thinking("Look first.")
+Text("Reading.")
+ToolStart { id: "abc123XYZ", name: "read" }
+ToolInput { id: "abc123XYZ", json: "{\"path\":\"a.rs\"}" }
+ToolStart { id: "def456UVW", name: "now" }
+ToolInput { id: "def456UVW", json: "{}" }
+-> ToolUse
+Details {
+    id: Some(
+        "c1",
+    ),
+    model: None,
+    provider: None,
+    usage: Some(
+        Usage {
+            input: 10,
+            output: 5,
+            cache_read: 0,
+            cache_write: 0,
+        },
+    ),
+    reasoning_tokens: None,
+    cache_write_hour: 0,
+    cache_reported: false,
+    cost: None,
+    stop: Some(
+        "tool_calls",
+    ),
+}
+{
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "text": "Look first."
+    },
+    {
+      "type": "opaque",
+      "format": "mistral-conversations",
+      "value": {
+        "type": "thinking",
+        "text": "Look first."
+      }
+    },
+    {
+      "type": "text",
+      "text": "Reading."
+    },
+    {
+      "type": "tool_use",
+      "id": "abc123XYZ",
+      "name": "read",
+      "input": {
+        "path": "a.rs"
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "def456UVW",
+      "name": "now",
+      "input": {}
+    }
+  ]
+}
+

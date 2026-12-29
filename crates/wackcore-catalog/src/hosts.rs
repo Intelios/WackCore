@@ -86,6 +86,14 @@ fn fit(user: &(String, String), provider: &(String, String)) -> Option<u8> {
     })
 }
 
+impl Provider {
+    /// Where its API is, for an app that offers it by name. `None` for one that has no address of
+    /// its own, such as a cloud where every customer has another.
+    pub fn address(&self) -> Option<&str> {
+        self.api.as_deref().or_else(|| HINTS.iter().find(|(id, _)| *id == self.id).map(|(_, address)| *address))
+    }
+}
+
 impl Catalog {
     /// The providers at the user's address, best fit only (several when they share it equally).
     pub fn providers_for(&self, base_url: &str) -> Vec<&Provider> {
@@ -133,6 +141,17 @@ mod tests {
             ],
             ..Catalog::default()
         }
+    }
+
+    #[test]
+    fn a_provider_says_where_it_is() {
+        let of = |id: &str| provider(id, None).address().map(str::to_string);
+        assert_eq!(of("anthropic").as_deref(), Some("https://api.anthropic.com"));
+        assert_eq!(of("azure"), None);
+        assert_eq!(provider("openrouter", Some("https://openrouter.ai/api/v1")).address(), Some("https://openrouter.ai/api/v1"));
+        let bundled = crate::bundled_all();
+        let known = bundled.providers.iter().filter(|provider| provider.address().is_some()).count();
+        assert!(known > 300, "{known} of {}", bundled.providers.len());
     }
 
     fn ids(catalog: &Catalog, address: &str) -> Vec<String> {

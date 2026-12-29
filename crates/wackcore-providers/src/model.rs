@@ -336,6 +336,17 @@ pub(crate) fn call_slot<T>(calls: &std::collections::BTreeMap<u64, T>, delta: &V
     }
 }
 
+/// What a call goes by in its reply: the id its server gave it, unless another call of that reply
+/// has that already. Some servers give all of them the same, and then no result could be told from
+/// another.
+pub(crate) fn own_call_id<'a>(id: &str, others: impl Iterator<Item = &'a str>) -> String {
+    let others: Vec<&str> = others.collect();
+    if !others.contains(&id) {
+        return id.to_string();
+    }
+    (2..).map(|n| format!("{id}_{n}")).find(|own| !others.contains(&own.as_str())).unwrap_or_default()
+}
+
 /// Adds a streamed piece of a tool call's name. Servers disagree: most send the name once, some
 /// send it again with every piece, a few send it growing, and a rare one in fragments. A repeat
 /// or a growing copy replaces what came before; anything else is a fragment and is appended.
@@ -384,6 +395,19 @@ pub enum StopReason {
     MaxTokens,
     Refusal,
     Other(String),
+}
+
+impl StopReason {
+    /// The same, for a reply that called tools or didn't. Most servers only say of one with calls
+    /// that it stopped, so then the calls are why. But one that was cut off may end in half a
+    /// call, and one that a filter ended isn't to be acted on: those two stand whatever was called.
+    pub(crate) fn having_called(self, called: bool) -> Self {
+        match self {
+            Self::MaxTokens | Self::Refusal => self,
+            _ if called => Self::ToolUse,
+            _ => self,
+        }
+    }
 }
 
 /// Token counts as the usage ledger wants them: the four categories are additive, `input` excludes
